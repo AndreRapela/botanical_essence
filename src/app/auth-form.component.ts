@@ -49,6 +49,8 @@ export class AuthFormComponent {
   @Input({ required: true }) forgotEmail = '';
   @Input({ required: true }) resetForm!: ResetPasswordFormState;
   @Input({ required: true }) verificationPassword = '';
+  @Input() verificationEmail = '';
+  @Input() verificationCode = '';
 
   @Output() readonly navigateHome = new EventEmitter<void>();
   @Output() readonly switchAuth = new EventEmitter<AuthMode>();
@@ -63,6 +65,8 @@ export class AuthFormComponent {
   @Output() readonly rememberMeChange = new EventEmitter<boolean>();
   @Output() readonly forgotEmailChange = new EventEmitter<string>();
   @Output() readonly verificationPasswordChange = new EventEmitter<string>();
+  @Output() readonly verificationEmailChange = new EventEmitter<string>();
+  @Output() readonly verificationCodeChange = new EventEmitter<string>();
 
   copy(en: string, fr: string): string {
     return this.language === 'fr' ? fr : en;

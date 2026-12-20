@@ -256,6 +256,8 @@ export class StorefrontComponent {
   resetToken = '';
   resetForm = { password: '', confirmPassword: '' };
   verificationPassword = '';
+  verificationEmail = '';
+  verificationCode = '';
   contactSent = false;
   contactLoading = false;
   contactError = '';
@@ -890,6 +892,8 @@ export class StorefrontComponent {
     this.resetToken = '';
     this.resetForm = { password: '', confirmPassword: '' };
     this.verificationPassword = '';
+    this.verificationEmail = '';
+    this.verificationCode = '';
     this.showPassword = false;
     this.checkoutForm.name = '';
     this.checkoutForm.email = '';

@@ -38,6 +38,21 @@ function authRegressionDatabase(): ?PDO
 }
 
 return [
+    'registration sends a single-use code that confirms the matching account' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $mailer = new RegistrationTestMailer();
+        $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        $service->register(['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => '12345678', 'role' => 'customer', 'acceptTerms' => true]);
+        assertSameValue(1, count($mailer->messages));
+        assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[0]['text'], $matches));
+        $input = ['email' => 'ana@example.test', 'code' => $matches[1], 'password' => '12345678'];
+        assertHttpException(static fn () => $service->verifyEmail([...$input, 'password' => 'wrong-password']), 422);
+        $service->verifyEmail($input);
+        assertSameValue('active', $pdo->query('SELECT status FROM users')->fetchColumn());
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+        assertHttpException(static fn () => $service->verifyEmail($input), 422);
+    },
     'registration stays pending and can retry when email delivery fails' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;

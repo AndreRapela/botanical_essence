@@ -121,8 +121,8 @@ export class AuthService implements OnDestroy {
     return this.postWithCsrf<ActionResponse>('/api/auth/reset-password', { token, password });
   }
 
-  verifyEmail(token: string, password: string): Observable<ActionResponse> {
-    return this.postWithCsrf<ActionResponse>('/api/auth/verify-email', { token, password });
+  verifyEmail(email: string, code: string, password: string, token?: string): Observable<ActionResponse> {
+    return this.postWithCsrf<ActionResponse>('/api/auth/verify-email', token ? { token, password } : { email, code, password });
   }
 
   postWithCsrf<T>(url: string, body: unknown): Observable<T> {

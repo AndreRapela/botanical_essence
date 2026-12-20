@@ -100,7 +100,7 @@ function bootStorefront(page: string = 'home', queryParams: Record<string, strin
 }
 
 describe('StorefrontComponent', () => {
-  it('submits registration with an eight-character password', () => {
+  it('submits registration with an eight-character password', async () => {
     const { fixture, http } = bootStorefront('account');
     const component = fixture.componentInstance;
     component.registerForm = {
@@ -111,7 +111,8 @@ describe('StorefrontComponent', () => {
     const request = http.expectOne('/api/auth/register');
     expect(request.request.body.password).toBe('12345678');
     request.flush({ message: 'Accepted' });
-    expect(component.authSuccess).toContain('confirmation email');
+    await Promise.resolve();
+    expect(component.authSuccess).toContain('confirmation code');
     http.verify();
     fixture.destroy();
   });
@@ -1188,11 +1189,11 @@ describe('AuthService', () => {
     service.initialize().subscribe();
     http.expectOne('/api/auth/session').flush({ user: null, csrfToken: 'csrf-verify' });
 
-    service.verifyEmail('a'.repeat(64), 'Strong-pass1!').subscribe();
+    service.verifyEmail('ana@example.com', '12345678', 'Strong-pass1!').subscribe();
     const request = http.expectOne('/api/auth/verify-email');
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-verify');
-    expect(request.request.body).toEqual({ token: 'a'.repeat(64), password: 'Strong-pass1!' });
+    expect(request.request.body).toEqual({ email: 'ana@example.com', code: '12345678', password: 'Strong-pass1!' });
     request.flush({ message: 'Verified.' });
   });
 

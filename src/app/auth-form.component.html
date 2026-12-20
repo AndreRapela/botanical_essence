@@ -68,7 +68,9 @@
         @if (authSuccess) {
           <div class="form-notice success" role="status">✓ {{ authSuccess }}</div><button class="button button-green submit-button" type="button" (click)="switchAuth.emit('login')">{{ copy('Continue to sign in', 'Continuer vers la connexion') }}</button>
         } @else {
-          <p>{{ copy('For your protection, enter the same password used when creating the account.', 'Pour votre sécurité, saisissez le mot de passe utilisé lors de la création du compte.') }}</p>
+          <p>{{ copy('Enter the code sent to your email and the password used to create your account.', 'Saisissez le code envoyé par e-mail et le mot de passe utilisé à l’inscription.') }}</p>
+          <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="verificationEmail" type="email" autocomplete="email" required [ngModel]="verificationEmail" (ngModelChange)="verificationEmailChange.emit($event)"></label>
+          <label class="field"><span>{{ copy('Confirmation code', 'Code de confirmation') }}</span><input name="verificationCode" inputmode="numeric" autocomplete="one-time-code" required minlength="8" maxlength="8" pattern="[0-9]{8}" [ngModel]="verificationCode" (ngModelChange)="verificationCodeChange.emit($event)"></label>
           <label class="field"><span>{{ copy('Registration password', 'Mot de passe d’inscription') }}</span><input name="verificationPassword" type="password" autocomplete="current-password" required maxlength="128" [ngModel]="verificationPassword" (ngModelChange)="verificationPasswordChange.emit($event)"></label>
           <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Confirming…', 'Confirmation…') : copy('Confirm my email', 'Confirmer mon e-mail') }}</button>
         }

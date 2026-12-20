@@ -260,8 +260,8 @@ final class AuthService
                 )->execute([':userId' => $userId]);
             }
 
-            $plainToken = bin2hex(random_bytes(32));
-            $tokenHash = hash('sha256', $plainToken);
+            $code = sprintf('%08d', random_int(0, 99999999));
+            $tokenHash = hash('sha256', $email . '|' . $code);
             $token = $this->pdo->prepare(
                 'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
                  VALUES (:userId, :hash, CURRENT_TIMESTAMP + INTERVAL 24 HOUR)'
@@ -273,12 +273,12 @@ final class AuthService
             throw $exception;
         }
 
-        $url = rtrim(getenv('APP_URL') ?: 'http://localhost:4300', '/') . '/verify-email#token=' . rawurlencode($plainToken);
         try {
+            $verificationPage = rtrim(getenv('APP_URL') ?: 'http://localhost:4300', '/') . '/verify-email';
             $this->mailer->send(
                 $email,
                 'Confirme sua conta Botanical Essence',
-                "Olá, {$name}!\n\nConfirme sua conta: {$url}\n\nNa página de confirmação, informe a mesma senha criada no cadastro. O link expira em 24 horas. Se você não iniciou este cadastro, ignore esta mensagem."
+                "Olá, {$name}!\n\nSua conta Botanical Essence foi criada e aguarda confirmação.\n\nSeu código de confirmação é {$code}.\n\nAcesse {$verificationPage} e informe seu e-mail, o código e a senha criada no cadastro. O código expira em 24 horas. Se você não criou esta conta, ignore esta mensagem."
             );
         } catch (Throwable $exception) {
             error_log('Falha ao enviar verificação de e-mail: ' . $exception->getMessage());
@@ -298,22 +298,32 @@ final class AuthService
             );
         }
 
-        return $this->developmentUrl($url);
+        return null;
     }
 
     public function verifyEmail(array $input): void
     {
-        Validation::allowedFields($input, ['token', 'password']);
+        Validation::allowedFields($input, ['token', 'code', 'email', 'password']);
         $this->limiter->assertAllowed('verify-email-ip', Request::ip(), 30, 3600);
-        $plainToken = isset($input['token']) && is_string($input['token']) ? $input['token'] : '';
-        if (!preg_match('/^[a-f0-9]{64}$/', $plainToken)) {
-            throw new HttpException('Link de verificação inválido.', 422);
+        if (isset($input['code'])) {
+            $email = Validation::email($input);
+            $code = is_string($input['code']) ? $input['code'] : '';
+            $this->limiter->assertAllowed('verify-email-code', $email, 5, 900);
+            if (!preg_match('/^[0-9]{8}$/D', $code)) {
+                throw new HttpException('Código de verificação inválido.', 422);
+            }
+            $hash = hash('sha256', $email . '|' . $code);
+        } else {
+            $plainToken = isset($input['token']) && is_string($input['token']) ? $input['token'] : '';
+            if (!preg_match('/^[a-f0-9]{64}$/', $plainToken)) {
+                throw new HttpException('Link de verificação inválido.', 422);
+            }
+            $this->limiter->assertAllowed('verify-email-token', hash('sha256', $plainToken), 5, 900);
+            $hash = hash('sha256', $plainToken);
         }
         $password = isset($input['password']) && is_string($input['password']) && mb_strlen($input['password']) <= 128
             ? $input['password']
             : '';
-        $this->limiter->assertAllowed('verify-email-token', hash('sha256', $plainToken), 5, 900);
-        $hash = hash('sha256', $plainToken);
         $this->pdo->beginTransaction();
         try {
             $statement = $this->pdo->prepare(

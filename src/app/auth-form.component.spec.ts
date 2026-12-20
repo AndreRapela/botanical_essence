@@ -95,7 +95,7 @@ describe('AuthFormComponent', () => {
     reset.fixture.destroy();
   });
 
-  it('requires the registration password for email confirmation and offers continuation after success', () => {
+  it('collects the email, code and registration password for confirmation', () => {
     const { fixture, component } = create('verify');
     const element: HTMLElement = fixture.nativeElement;
     const verified = vi.fn();
@@ -103,6 +103,8 @@ describe('AuthFormComponent', () => {
     component.submitVerifyEmail.subscribe(verified);
     component.switchAuth.subscribe(mode);
     expect(element.querySelector('[name="verificationPassword"]')?.getAttribute('maxlength')).toBe('128');
+    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('pattern')).toBe('[0-9]{8}');
+    expect(element.querySelector('[name="verificationEmail"]')).not.toBeNull();
     (element.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(verified).toHaveBeenCalledOnce();
 

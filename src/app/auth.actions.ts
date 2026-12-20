@@ -24,6 +24,8 @@ export interface AuthActionsContext {
   authSuccess: string;
   authActionUrl: string;
   verificationPassword: string;
+  verificationEmail: string;
+  verificationCode: string;
   loginForm: { email: string; password: string };
   rememberMe: boolean;
   checkoutForm: { name: string; email: string };
@@ -193,10 +195,14 @@ export function submitRegister(this: AuthActionsContext): void {
         this.registerForm.password = '';
         this.registerForm.confirmPassword = '';
         this.authActionUrl = response.developmentVerificationUrl ?? '';
-        this.authSuccess = this.copy(
-          'If this address can be registered, a confirmation email is on its way. If you already have an account, sign in or reset your password.',
-          'Si cette adresse peut être inscrite, un e-mail de confirmation va être envoyé. Si vous avez déjà un compte, connectez-vous ou réinitialisez votre mot de passe.'
-        );
+        this.verificationEmail = form.email;
+        this.verificationCode = '';
+        void this.router.navigateByUrl('/verify-email').then(() => {
+          this.authSuccess = this.copy(
+            'If this address can be registered, a confirmation code is on its way. Enter it below to confirm your account.',
+            'Si cette adresse peut être inscrite, un code de confirmation va être envoyé. Saisissez-le ci-dessous.'
+          );
+        });
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
@@ -267,15 +273,17 @@ export function submitResetPassword(this: AuthActionsContext): void {
 export function submitVerifyEmail(this: AuthActionsContext): void {
     this.authError = '';
     this.authSuccess = '';
-    if (!this.resetToken || !this.verificationPassword) {
-      this.authError = this.copy('Enter the password created during registration.', 'Saisissez le mot de passe créé lors de l’inscription.');
+    if (!this.verificationPassword || (!this.resetToken && (!this.verificationEmail || !/^\d{8}$/.test(this.verificationCode)))) {
+      this.authError = this.copy('Enter your email, eight-digit code and registration password.', 'Saisissez votre e-mail, le code à huit chiffres et le mot de passe d’inscription.');
       return;
     }
     this.authLoading = true;
-    this.auth.verifyEmail(this.resetToken, this.verificationPassword).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
+    this.auth.verifyEmail(this.verificationEmail, this.verificationCode, this.verificationPassword, this.resetToken || undefined).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.authLoading = false;
         this.verificationPassword = '';
+        this.verificationCode = '';
+        this.verificationEmail = '';
         this.resetToken = '';
         void this.router.navigateByUrl('/login').then(() => {
           this.authSuccess = this.copy('Email confirmed. You can sign in now.', 'E-mail confirmé. Vous pouvez vous connecter.');
@@ -284,7 +292,9 @@ export function submitVerifyEmail(this: AuthActionsContext): void {
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
         this.verificationPassword = '';
-        this.authError = this.apiError(error, this.copy('This verification link or password is invalid.', 'Ce lien ou mot de passe est invalide.'));
+        this.authError = error.status === 429
+          ? this.copy('Too many attempts. Please try again later.', 'Trop de tentatives. Réessayez plus tard.')
+          : this.apiError(error, this.copy('The code or password is invalid or expired.', 'Le code ou le mot de passe est invalide ou expiré.'));
       }
     });
   }

@@ -126,7 +126,9 @@ Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exa
 
 `ENABLE_DEMO_ACCOUNTS=true` deve ser usado somente com `APP_ENV=development`. A API exige as duas condições; em produção, os endpoints de acesso rápido ficam indisponíveis e as contas demo são desativadas pela inicialização.
 
-Os tokens de confirmação e recuperação são colocados no fragmento `#token=...`, que não é enviado ao Nginx nem aparece no access log. A confirmação também solicita a senha criada no cadastro, protegendo contra pré-cadastro indevido de um e-mail de terceiros.
+O cadastro envia um código aleatório de oito dígitos por e-mail. Para ativar a conta, informe o e-mail, o código e a senha criada no cadastro. O código expira em 24 horas e só pode ser usado uma vez. Para solicitar outro código, repita o cadastro com o mesmo e-mail e senha. Links de confirmação antigos continuam aceitos.
+
+Os tokens de recuperação permanecem no fragmento de URL. Para enviar e-mails reais, configure SMTP e MAIL_FROM no ambiente privado. O Compose de demonstração grava mensagens no log local.
 
 Se a API ficar atrás de proxies, habilite `TRUST_PROXY_HEADERS=true` e configure `TRUSTED_PROXY_IPS` com os IPs/CIDRs exatos dos proxies de borda. `TRUSTED_PROXY_HOSTS` aceita somente nomes de serviço internos simples, como `frontend` quando essa for a origem de conexão da API; verifique que o Compose passe esse host explicitamente. Sem configuração, o PHP confia apenas em loopback. O endereço do cliente é resolvido da direita para a esquerda na cadeia `X-Forwarded-For`, parando no primeiro salto não confiável, o que ignora prefixos forjados pelo cliente quando os proxies confiáveis acrescentam os endereços de origem. Cadeias inválidas, acima de 32 saltos ou acima de 4 KiB falham para o peer TCP observado. Configure cada proxy para sobrescrever ou acrescentar corretamente esse header e nunca confie em headers encaminhados diretamente da internet.
 

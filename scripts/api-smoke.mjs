@@ -194,14 +194,8 @@ test('catalog and shipping estimate use server-owned products and strict input',
   assert(Number.isInteger(reviews.body?.total) && typeof reviews.body?.hasMore === 'boolean', 'product review total/hasMore metadata is invalid');
   const badReviewPage = await client.json(`/api/product-reviews?productId=${product.id}&page=0`);
   assert(badReviewPage.response.status === 422, `invalid product reviews page returned ${badReviewPage.response.status}`);
-  assert(catalog.body?.meta?.currencyRateSource === 'ecb-daily-reference', 'catalog currency source is not identified');
-  assert(catalog.body?.meta?.currencyRateType === 'daily_reference', 'catalog does not distinguish a reference rate from live FX');
-  assert(['current', 'recent_cache_provider_unavailable', 'unavailable'].includes(catalog.body?.meta?.currencyRateStatus), 'currency rate monitoring status is missing');
-  if (catalog.body?.meta?.currencyRateStatus === 'unavailable') {
-    assert(catalog.body?.meta?.currencyRates?.EUR === null && catalog.body?.meta?.currencyRateToken === null, 'unavailable FX must not expose a fallback conversion');
-  } else {
-    assert(Number.isFinite(catalog.body?.meta?.currencyRates?.EUR) && catalog.body?.meta?.currencyRateToken?.length === 64, 'current FX reference or checkout token is invalid');
-  }
+  assert(catalog.body?.meta?.baseCurrency === 'EUR' && product.currency === 'EUR', 'catalog prices must be in EUR');
+  assert(!('currencyRateToken' in catalog.body.meta), 'catalog must not require an exchange rate');
 
   const quote = await client.json('/api/shipping/quotes', {
     method: 'POST',
