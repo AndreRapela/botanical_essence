@@ -29,7 +29,6 @@ export interface AuthActionsContext {
   checkoutForm: { name: string; email: string };
   registerForm: { name: string; email: string; password: string; confirmPassword: string; role: 'customer' | 'seller'; storeName: string; city: string; region: string; country: string; acceptTerms: boolean };
   forgotEmail: string;
-  passwordStrength: number;
   resetToken: string;
   resetForm: { password: string; confirmPassword: string };
   profileLoading: boolean;
@@ -155,8 +154,8 @@ export function submitRegister(this: AuthActionsContext): void {
       this.authError = this.copy('Complete all required fields.', 'Complétez tous les champs obligatoires.');
       return;
     }
-    if (this.passwordStrength < 4) {
-      this.authError = this.copy('Use 12+ characters with uppercase, lowercase, a number and a symbol.', 'Utilisez 12+ caractères avec majuscule, minuscule, chiffre et symbole.');
+    if (Array.from(form.password).length < 8 || Array.from(form.password).length > 128) {
+      this.authError = this.copy('Use at least 8 characters.', 'Utilisez au moins 8 caractères.');
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -194,11 +193,23 @@ export function submitRegister(this: AuthActionsContext): void {
         this.registerForm.password = '';
         this.registerForm.confirmPassword = '';
         this.authActionUrl = response.developmentVerificationUrl ?? '';
-        this.authSuccess = this.copy('Check your email to confirm the account before signing in.', 'Consultez votre e-mail pour confirmer le compte avant de vous connecter.');
+        this.authSuccess = this.copy(
+          'If this address can be registered, a confirmation email is on its way. If you already have an account, sign in or reset your password.',
+          'Si cette adresse peut être inscrite, un e-mail de confirmation va être envoyé. Si vous avez déjà un compte, connectez-vous ou réinitialisez votre mot de passe.'
+        );
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
-        this.authError = this.apiError(error, this.copy('We could not create your account. Please try again.', 'Création du compte impossible. Veuillez réessayer.'));
+        this.authError = error.error?.code === 'verification_email_delivery_failed'
+          ? this.copy(
+              'Your account is saved but still pending because the confirmation email could not be sent. Retry with the same email and password to request another message.',
+              'Votre compte est enregistré mais reste en attente, car l’e-mail de confirmation n’a pas pu être envoyé. Réessayez avec la même adresse e-mail et le même mot de passe.'
+            )
+          : error.status === 429
+            ? this.copy('Too many attempts. Please wait before trying again.', 'Trop de tentatives. Veuillez patienter avant de réessayer.')
+            : error.error?.code === 'csrf_invalid'
+              ? this.copy('Your session expired. Refresh the page and try again.', 'Votre session a expiré. Actualisez la page et réessayez.')
+              : this.apiError(error, this.copy('We could not create your account. Please try again.', 'Création du compte impossible. Veuillez réessayer.'));
       }
     });
   }
@@ -231,8 +242,8 @@ export function submitResetPassword(this: AuthActionsContext): void {
       this.authError = this.copy('This recovery link is incomplete.', 'Ce lien de récupération est incomplet.');
       return;
     }
-    if (this.passwordStrength < 4 || this.resetForm.password !== this.resetForm.confirmPassword) {
-      this.authError = this.copy('Use a strong matching password.', 'Utilisez un mot de passe fort et identique.');
+    if (Array.from(this.resetForm.password).length < 8 || Array.from(this.resetForm.password).length > 128 || this.resetForm.password !== this.resetForm.confirmPassword) {
+      this.authError = this.copy('Use matching passwords with at least 8 characters.', 'Utilisez des mots de passe identiques d’au moins 8 caractères.');
       return;
     }
     this.authLoading = true;

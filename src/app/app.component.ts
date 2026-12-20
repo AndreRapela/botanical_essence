@@ -573,11 +573,6 @@ export class StorefrontComponent {
     return this.currentLanguage === 'fr' ? 'fr-FR' : 'en-US';
   }
 
-  get passwordStrength(): number {
-    const password = this.authMode === 'reset' ? this.resetForm.password : this.registerForm.password;
-    return [password.length >= 12, /[a-z]/.test(password) && /[A-Z]/.test(password), /\d/.test(password), /[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
-  }
-
   @HostListener('document:keydown', ['$event'])
   handleLayerKeys(event: KeyboardEvent): void {
     if (!this.menuOpen && !this.searchOpen && !this.cartOpen) return;

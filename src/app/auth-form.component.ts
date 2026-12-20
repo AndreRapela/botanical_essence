@@ -42,7 +42,6 @@ export class AuthFormComponent {
   @Input() authSuccess = '';
   @Input() authActionUrl = '';
   @Input() demoAccounts: DemoAccount[] = [];
-  @Input() passwordStrength = 0;
   @Input({ required: true }) showPassword = false;
   @Input({ required: true }) rememberMe = true;
   @Input({ required: true }) loginForm!: LoginFormState;

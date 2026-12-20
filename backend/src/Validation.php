@@ -46,18 +46,14 @@ final class Validation
             throw new HttpException('Senha inválida.', 422, [$field => 'Informe uma senha válida.']);
         }
         $password = $input[$field];
-        $valid = strlen($password) >= 12
-            && strlen($password) <= 128
-            && preg_match('/[a-z]/', $password)
-            && preg_match('/[A-Z]/', $password)
-            && preg_match('/\d/', $password)
-            && preg_match('/[^A-Za-z0-9]/', $password);
+        $length = mb_strlen($password, 'UTF-8');
+        $valid = $length >= 8 && $length <= 128;
 
         if (!$valid) {
             throw new HttpException(
-                'A senha deve ter de 12 a 128 caracteres, com maiúscula, minúscula, número e símbolo.',
+                'A senha deve ter de 8 a 128 caracteres.',
                 422,
-                [$field => 'Use 12+ caracteres, maiúscula, minúscula, número e símbolo.']
+                [$field => 'Use pelo menos 8 caracteres.']
             );
         }
         return $password;

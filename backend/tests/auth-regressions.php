@@ -38,6 +38,26 @@ function authRegressionDatabase(): ?PDO
 }
 
 return [
+    'registration stays pending and can retry when email delivery fails' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $failingMailer = new class implements MailTransport {
+            public function send(string $recipient, string $subject, string $text): void
+            {
+                throw new RuntimeException('SMTP unavailable');
+            }
+        };
+        $input = ['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => '12345678', 'role' => 'customer', 'acceptTerms' => true];
+        $service = new AuthService($pdo, $failingMailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        assertHttpException(static fn () => $service->register($input), 503);
+        assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+        $mailer = new RegistrationTestMailer();
+        $retry = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        $retry->register($input);
+        assertSameValue(1, count($mailer->messages));
+        assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+    },
     'public duplicate registration preserves pending established accounts, stores and tokens' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;

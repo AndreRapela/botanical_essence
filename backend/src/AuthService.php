@@ -57,7 +57,7 @@ final class AuthService
     {
         Validation::allowedFields($input, ['email', 'password', 'rememberMe']);
         $email = Validation::email($input);
-        $password = isset($input['password']) && is_string($input['password']) && strlen($input['password']) <= 128
+        $password = isset($input['password']) && is_string($input['password']) && mb_strlen($input['password']) <= 128
             ? $input['password']
             : '';
         $remember = Validation::boolean($input, 'rememberMe', false);
@@ -243,27 +243,30 @@ final class AuthService
                 return null;
             }
             $name = (string) $current['name'];
-        $this->pdo->prepare(
-            'DELETE FROM email_verification_tokens
-             WHERE user_id = :userId AND (used_at IS NOT NULL OR expires_at <= CURRENT_TIMESTAMP)'
-        )->execute([':userId' => $userId]);
+            $this->pdo->prepare(
+                'DELETE FROM email_verification_tokens
+                 WHERE user_id = :userId AND (used_at IS NOT NULL OR expires_at <= CURRENT_TIMESTAMP)'
+            )->execute([':userId' => $userId]);
 
-        $active = $this->pdo->prepare(
-            'SELECT COUNT(*) FROM email_verification_tokens
-             WHERE user_id = :userId AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP'
-        );
-        $active->execute([':userId' => $userId]);
-        if ((int) $active->fetchColumn() >= 5) {
-            $this->pdo->commit();
-            return null;
-        }
+            $active = $this->pdo->prepare(
+                'SELECT COUNT(*) FROM email_verification_tokens
+                 WHERE user_id = :userId AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP'
+            );
+            $active->execute([':userId' => $userId]);
+            if ((int) $active->fetchColumn() >= 5) {
+                $this->pdo->prepare(
+                    'DELETE FROM email_verification_tokens
+                     WHERE user_id = :userId AND used_at IS NULL ORDER BY expires_at ASC, id ASC LIMIT 1'
+                )->execute([':userId' => $userId]);
+            }
 
-        $plainToken = bin2hex(random_bytes(32));
-        $token = $this->pdo->prepare(
-            'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
-             VALUES (:userId, :hash, CURRENT_TIMESTAMP + INTERVAL 24 HOUR)'
-        );
-        $token->execute([':userId' => $userId, ':hash' => hash('sha256', $plainToken)]);
+            $plainToken = bin2hex(random_bytes(32));
+            $tokenHash = hash('sha256', $plainToken);
+            $token = $this->pdo->prepare(
+                'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+                 VALUES (:userId, :hash, CURRENT_TIMESTAMP + INTERVAL 24 HOUR)'
+            );
+            $token->execute([':userId' => $userId, ':hash' => $tokenHash]);
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
@@ -279,6 +282,20 @@ final class AuthService
             );
         } catch (Throwable $exception) {
             error_log('Falha ao enviar verificação de e-mail: ' . $exception->getMessage());
+            try {
+                $cleanup = $this->pdo->prepare(
+                    'DELETE FROM email_verification_tokens WHERE token_hash = :hash AND used_at IS NULL'
+                );
+                $cleanup->execute([':hash' => $tokenHash]);
+            } catch (Throwable $cleanupException) {
+                error_log('Falha ao remover token de verificação não enviado: ' . get_class($cleanupException));
+            }
+            throw new HttpException(
+                'Não foi possível enviar o e-mail de confirmação. A conta ficou pendente; tente novamente com o mesmo e-mail e a mesma senha.',
+                503,
+                [],
+                'verification_email_delivery_failed'
+            );
         }
 
         return $this->developmentUrl($url);
@@ -292,7 +309,7 @@ final class AuthService
         if (!preg_match('/^[a-f0-9]{64}$/', $plainToken)) {
             throw new HttpException('Link de verificação inválido.', 422);
         }
-        $password = isset($input['password']) && is_string($input['password']) && strlen($input['password']) <= 128
+        $password = isset($input['password']) && is_string($input['password']) && mb_strlen($input['password']) <= 128
             ? $input['password']
             : '';
         $this->limiter->assertAllowed('verify-email-token', hash('sha256', $plainToken), 5, 900);

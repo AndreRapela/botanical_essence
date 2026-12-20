@@ -100,6 +100,40 @@ function bootStorefront(page: string = 'home', queryParams: Record<string, strin
 }
 
 describe('StorefrontComponent', () => {
+  it('submits registration with an eight-character password', () => {
+    const { fixture, http } = bootStorefront('account');
+    const component = fixture.componentInstance;
+    component.registerForm = {
+      name: 'Ana Silva', email: 'ana@example.com', password: '12345678', confirmPassword: '12345678',
+      role: 'customer', storeName: '', city: '', region: '', country: 'Belgium', acceptTerms: true
+    };
+    component.submitRegister();
+    const request = http.expectOne('/api/auth/register');
+    expect(request.request.body.password).toBe('12345678');
+    request.flush({ message: 'Accepted' });
+    expect(component.authSuccess).toContain('confirmation email');
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('rejects passwords shorter than eight and explains email delivery failures', () => {
+    const { fixture, http } = bootStorefront('account');
+    const component = fixture.componentInstance;
+    component.registerForm = {
+      name: 'Ana Silva', email: 'ana@example.com', password: '1234567', confirmPassword: '1234567',
+      role: 'customer', storeName: '', city: '', region: '', country: 'Belgium', acceptTerms: true
+    };
+    component.submitRegister();
+    http.expectNone('/api/auth/register');
+    expect(component.authError).toContain('8 characters');
+    component.registerForm.password = component.registerForm.confirmPassword = '12345678';
+    component.submitRegister();
+    http.expectOne('/api/auth/register').flush({ code: 'verification_email_delivery_failed' }, { status: 503, statusText: 'Unavailable' });
+    expect(component.authError).toContain('confirmation email could not be sent');
+    http.verify();
+    fixture.destroy();
+  });
+
   it('clears checkout contact and provider state on sign-out while preserving the prior account’s recovery keys', () => {
     const { fixture, http, router } = bootStorefront('account');
     const component = fixture.componentInstance;

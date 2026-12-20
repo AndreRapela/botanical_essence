@@ -1943,8 +1943,11 @@ $tests = [
     'password policy accepts a strong password' => static function (): void {
         assertSameValue('Strong-pass1!', Validation::password(['password' => 'Strong-pass1!']));
     },
-    'password policy rejects weak passwords' => static function (): void {
-        assertHttpException(static fn () => Validation::password(['password' => 'password']), 422, 'password');
+    'password policy accepts eight characters and rejects shorter or oversized passwords' => static function (): void {
+        assertSameValue('password', Validation::password(['password' => 'password']));
+        assertSameValue('12345678', Validation::password(['password' => '12345678']));
+        assertHttpException(static fn () => Validation::password(['password' => '1234567']), 422, 'password');
+        assertHttpException(static fn () => Validation::password(['password' => str_repeat('a', 129)]), 422, 'password');
     },
     'cart input merges duplicate products and sorts ids' => static function (): void {
         $quantities = CartItems::quantities([

@@ -37,7 +37,7 @@
             <label class="field"><span>{{ copy('Country', 'Pays') }}</span><input name="sellerCountry" required minlength="2" maxlength="100" [(ngModel)]="registerForm.country" [placeholder]="copy('Belgium', 'Belgique')"></label>
           }
         </div>
-        <div class="password-meter" [attr.data-strength]="passwordStrength"><span></span><span></span><span></span><span></span><small>{{ copy('Use 12+ characters, uppercase, lowercase, a number and a symbol.', 'Utilisez 12+ caractères, majuscule, minuscule, chiffre et symbole.') }}</small></div>
+        <p class="password-hint">{{ copy('At least 8 characters.', 'Au moins 8 caractères.') }}</p>
         <label class="terms"><input type="checkbox" name="acceptTerms" [(ngModel)]="registerForm.acceptTerms"> <span>{{ copy('I agree to the', 'J’accepte les') }} <a href="/terms">{{ copy('Terms of Use', 'Conditions d’utilisation') }}</a> {{ copy('and', 'et la') }} <a href="/privacy">{{ copy('Privacy Policy', 'Politique de confidentialité') }}</a>.</span></label>
         <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Creating account…', 'Création…') : copy('Create my account', 'Créer mon compte') }} <span>→</span></button>
       </form>
@@ -58,7 +58,7 @@
         @if (authError) { <div class="form-notice error" role="alert">{{ authError }}</div> }
         <label class="field"><span>{{ copy('New password', 'Nouveau mot de passe') }}</span><input name="resetPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128" [(ngModel)]="resetForm.password"></label>
         <label class="field"><span>{{ copy('Confirm password', 'Confirmez le mot de passe') }}</span><input name="resetConfirmPassword" type="password" autocomplete="new-password" required [(ngModel)]="resetForm.confirmPassword"></label>
-        <div class="password-meter" [attr.data-strength]="passwordStrength"><span></span><span></span><span></span><span></span><small>{{ copy('Use 12+ characters, uppercase, lowercase, a number and a symbol.', 'Utilisez 12+ caractères, majuscule, minuscule, chiffre et symbole.') }}</small></div>
+        <p class="password-hint">{{ copy('At least 8 characters.', 'Au moins 8 caractères.') }}</p>
         <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Saving…', 'Enregistrement…') : copy('Save new password', 'Enregistrer le mot de passe') }}</button>
       </form>
     } @else {
