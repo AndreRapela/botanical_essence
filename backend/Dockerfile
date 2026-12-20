@@ -47,7 +47,8 @@ RUN docker-php-ext-install pdo_mysql opcache \
 WORKDIR /var/www/html
 COPY . /var/www/html
 COPY --from=php-dependencies /app/vendor /var/www/html/vendor
-RUN chmod +x /var/www/html/docker-entrypoint.sh \
+RUN sed -i 's/\r$//' /var/www/html/docker-entrypoint.sh \
+    && chmod +x /var/www/html/docker-entrypoint.sh \
     && mkdir -p /var/www/html/storage \
     && chown -R www-data:www-data /var/www/html/storage
 
