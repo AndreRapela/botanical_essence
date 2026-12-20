@@ -46,7 +46,6 @@ import { SellerStudioComponent } from './seller-studio.component';
 import type { SellerProductForm, SellerStoreForm } from './seller-studio.component';
 import type { ContactFormData } from './information-pages.component';
 import {
-  checkoutPaymentMethodForCurrency,
   CheckoutPaymentMethod,
   CheckoutPreviewData,
   DELIVERY_COUNTRIES
@@ -176,8 +175,6 @@ import {
   formatPrice as formatPriceAction,
   showToast as showToastAction,
   initialLanguage as initialLanguageAction,
-  initialCurrency as initialCurrencyAction,
-  convertCurrency as convertCurrencyAction,
   refreshCatalog as refreshCatalogAction,
   reconcileCatalogStore as reconcileCatalogStoreAction,
   applyLanguage as applyLanguageAction
@@ -224,18 +221,16 @@ export class StorefrontComponent {
   readonly sellerCategoryLabelFormatter = (category: Category): string => this.categoryLabel(category);
   private checkoutSummaryCacheSource: CartLine[] | null = null;
   private checkoutSummaryCacheCurrency: Currency | null = null;
-  private checkoutSummaryCacheRates: Record<Currency, number | null> | null = null;
   private checkoutSummaryCache: CheckoutOrderSummaryItem[] = [];
 
   readonly languages: Language[] = ['en', 'fr'];
-  readonly currencies: Currency[] = ['USD', 'EUR'];
   readonly categoryIds: Category[] = ['all', 'plants', 'home', 'care'];
   readonly deliveryCountries = DELIVERY_COUNTRIES;
 
   readonly translations = STOREFRONT_TRANSLATIONS;
 
   currentLanguage: Language = this.initialLanguage();
-  currentCurrency: Currency = this.initialCurrency();
+  readonly currentCurrency: Currency = 'EUR';
   currentPage: Page = 'home';
   authMode: AuthMode = 'login';
   selectedCategory: Category = 'all';
@@ -557,14 +552,12 @@ export class StorefrontComponent {
   get checkoutSummaryItems(): CheckoutOrderSummaryItem[] {
     const cart = this.cart;
     const currency = this.currentCurrency;
-    const rates = this.catalog.currencyRates();
-    if (this.checkoutSummaryCacheSource === cart && this.checkoutSummaryCacheCurrency === currency && this.checkoutSummaryCacheRates === rates) {
+    if (this.checkoutSummaryCacheSource === cart && this.checkoutSummaryCacheCurrency === currency) {
       return this.checkoutSummaryCache;
     }
 
     this.checkoutSummaryCacheSource = cart;
     this.checkoutSummaryCacheCurrency = currency;
-    this.checkoutSummaryCacheRates = rates;
     this.checkoutSummaryCache = cart.map((line) => ({
       id: line.id,
       sprite: line.sprite,
@@ -646,7 +639,7 @@ export class StorefrontComponent {
   }
 
   productPrice(product: Product): number {
-    return this.convertCurrency(product.price, product.currency, this.currentCurrency);
+    return product.price;
   }
 
   ratingStars(rating: number): string {
@@ -698,18 +691,6 @@ export class StorefrontComponent {
       window.localStorage.setItem('botanical-language', language);
     } catch {
       // The language still changes when storage is unavailable.
-    }
-  }
-
-  setCurrency(currency: Currency): void {
-    this.currentCurrency = currency;
-    this.paymentPreviewMethod = checkoutPaymentMethodForCurrency(currency, this.paymentPreviewMethod);
-    if (!this.checkoutPending) this.clearCheckoutIdempotencyKey();
-    this.toast = '';
-    try {
-      window.localStorage.setItem('botanical-currency', currency);
-    } catch {
-      // The currency still changes when storage is unavailable.
     }
   }
 
@@ -1056,10 +1037,6 @@ export class StorefrontComponent {
   showToast(message: string): void { return showToastAction.call(this, message); }
 
   initialLanguage(): Language { return initialLanguageAction(); }
-
-  initialCurrency(): Currency { return initialCurrencyAction(); }
-
-  convertCurrency(value: number, source: Currency, target: Currency): number { return convertCurrencyAction.call(this, value, source, target); }
 
   syncAuthenticatedUser(): void { return syncAuthenticatedUserAction.call(this); }
 

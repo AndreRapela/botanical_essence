@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, signal } from '@angular/core';
 import { Observable, map, of, tap } from 'rxjs';
 
-import { Currency, Product } from '../storefront.models';
+import { Product } from '../storefront.models';
 
 interface ProductResponse {
   data: Product[];
@@ -11,19 +11,9 @@ interface ProductResponse {
     limit: number;
     total: number;
     pages: number;
-    baseCurrency: 'USD';
-    currencyRates: Record<Currency, number | null>;
-    currencyRateDate: string | null;
-    currencyRateSource: 'ecb-daily-reference';
-    currencyRateType: 'daily_reference';
-    currencyRateToken: string | null;
-    currencyRateStatus: 'current' | 'recent_cache_provider_unavailable' | 'refresh_in_progress' | 'unavailable';
-    currencyRateCheckedAt: string | null;
+    baseCurrency: 'EUR';
   };
 }
-
-export type CurrencyRateMetadata = Pick<ProductResponse['meta'],
-  'currencyRateDate' | 'currencyRateSource' | 'currencyRateType' | 'currencyRateToken' | 'currencyRateStatus' | 'currencyRateCheckedAt'>;
 
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
@@ -35,8 +25,6 @@ export class CatalogService {
   readonly page = signal(0);
   readonly pages = signal(1);
   readonly total = signal(0);
-  readonly currencyRates = signal<Record<Currency, number | null>>({ USD: 1, EUR: null });
-  readonly currencyRateMetadata = signal<CurrencyRateMetadata | null>(null);
 
   constructor(private readonly http: HttpClient) {}
 
@@ -83,8 +71,6 @@ export class CatalogService {
   loadProductBySlug(slug: string): Observable<Product | null> {
     return this.http.get<ProductResponse>('/api/products', { params: { slug, page: 1, limit: 1 } }).pipe(
       map((response) => {
-        this.currencyRates.set(response.meta.currencyRates);
-        this.currencyRateMetadata.set(this.rateMetadata(response));
         const product = response.data[0] ?? null;
         if (product && !this.products().some((item) => item.id === product.id)) {
           this.products.update((products) => [...products, product]);
@@ -100,15 +86,9 @@ export class CatalogService {
   }
 
   private applyMetadata(response: ProductResponse): void {
-    this.currencyRates.set(response.meta.currencyRates);
-    this.currencyRateMetadata.set(this.rateMetadata(response));
     this.page.set(response.meta.page);
     this.pages.set(response.meta.pages);
     this.total.set(response.meta.total);
   }
 
-  private rateMetadata(response: ProductResponse): CurrencyRateMetadata {
-    const { currencyRateDate, currencyRateSource, currencyRateType, currencyRateToken, currencyRateStatus, currencyRateCheckedAt } = response.meta;
-    return { currencyRateDate, currencyRateSource, currencyRateType, currencyRateToken, currencyRateStatus, currencyRateCheckedAt };
-  }
 }

@@ -4,7 +4,6 @@ import { signal } from '@angular/core';
 import { of, Subject, throwError } from 'rxjs';
 
 import { AuthService } from '../core/auth.service';
-import { CatalogService } from '../core/catalog.service';
 import { CommerceService } from '../core/commerce.service';
 import { StoreService } from '../core/store.service';
 import type { AuthUser, CartLine, OrderSummary, ShippingQuoteResponse } from '../storefront.models';
@@ -26,7 +25,7 @@ const paidOrder: OrderSummary = { number: 'BE-20261005-ABCD1234', status: 'paid'
 const cartLine: CartLine = {
   id: 10, slug: 'monstera', name: 'Monstera', subtitle: 'Plant', origin: null, dimensions: null, materials: null,
   careInstructions: null, category: 'plants', price: 12, shippingWeightGrams: 500, stock: 5, sprite: 1, seller: 'Shop',
-  marketplace: true, averageRating: 0, reviewCount: 0, currency: 'USD', quantity: 1
+  marketplace: true, averageRating: 0, reviewCount: 0, currency: 'EUR', quantity: 1
 };
 
 describe('CheckoutWorkflowService', () => {
@@ -63,7 +62,6 @@ describe('CheckoutWorkflowService', () => {
     TestBed.configureTestingModule({ providers: [
       CheckoutWorkflowService,
       { provide: AuthService, useValue: { user } },
-      { provide: CatalogService, useValue: { currencyRateMetadata: () => ({ currencyRateToken: 'r'.repeat(64), currencyRateStatus: 'current' }) } },
       { provide: CommerceService, useValue: commerce },
       { provide: StoreService, useValue: store },
       { provide: CheckoutWorkflowState, useValue: state }

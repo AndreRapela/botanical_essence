@@ -49,7 +49,7 @@ export class SellerStudioComponent {
     id: null, name: '', description: '', origin: '', dimensions: '', materials: '', careInstructions: '',
     category: 'plants', price: 1, shippingWeightGrams: 1000, stock: 0, sprite: 0, badge: '', status: 'draft'
   };
-  @Input() priceFormatter: (value: number, sourceCurrency?: Currency) => string = (value, currency = 'USD') =>
+  @Input() priceFormatter: (value: number, sourceCurrency?: Currency) => string = (value, currency = 'EUR') =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
   @Input() categoryLabel: (category: Category) => string = (category) => category;
 

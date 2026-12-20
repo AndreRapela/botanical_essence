@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 final class CatalogService
 {
-    public function __construct(
-        private readonly PDO $pdo,
-        private readonly ExchangeRateService $exchangeRates
-    )
+    public function __construct(private readonly PDO $pdo)
     {
     }
 
@@ -87,30 +84,15 @@ final class CatalogService
                 'marketplace' => (bool) $product['marketplace'],
                 'averageRating' => (float) $product['averageRating'],
                 'reviewCount' => (int) $product['reviewCount'],
-                'currency' => 'USD',
+                'currency' => 'EUR',
             ];
         }, $statement->fetchAll());
 
-        try {
-            $rate = $this->exchangeRates->currentReferenceRate();
-        } catch (HttpException $exception) {
-            if ($exception->errorCode !== 'exchange_rate_unavailable') {
-                throw $exception;
-            }
-            $rate = null;
-        }
         return [
             'data' => $items,
             'meta' => [
                 ...$this->metadata($page, $limit, (int) $count->fetchColumn()),
-                'baseCurrency' => 'USD',
-                'currencyRates' => ['USD' => 1.0, 'EUR' => $rate['eurPerUsd'] ?? null],
-                'currencyRateDate' => $rate['rateDate'] ?? null,
-                'currencyRateSource' => 'ecb-daily-reference',
-                'currencyRateType' => 'daily_reference',
-                'currencyRateToken' => $rate['rateToken'] ?? null,
-                'currencyRateStatus' => $rate['status'] ?? 'unavailable',
-                'currencyRateCheckedAt' => $rate['checkedAt'] ?? null,
+                'baseCurrency' => 'EUR',
             ],
         ];
     }

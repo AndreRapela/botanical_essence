@@ -40,7 +40,7 @@
       <label class="field"><span>{{ copy('Status', 'Statut') }}</span><select name="adminProductStatus" [(ngModel)]="productForm.status"><option value="draft">{{ copy('Draft', 'Brouillon') }}</option><option value="active">{{ copy('Active', 'Actif') }}</option><option value="archived">{{ copy('Archived', 'Archivé') }}</option></select></label>
     </div>
     <div class="field-grid">
-      <label class="field"><span>{{ copy('Base price (USD)', 'Prix de base (USD)') }}</span><input name="adminProductPrice" type="number" required min="0.01" max="999999.99" step="0.01" [(ngModel)]="productForm.price"></label>
+      <label class="field"><span>{{ copy('Price (EUR)', 'Prix (EUR)') }}</span><input name="adminProductPrice" type="number" required min="0.01" max="999999.99" step="0.01" [(ngModel)]="productForm.price"></label>
       <label class="field"><span>{{ copy('Shipping weight (g)', 'Poids d’expédition (g)') }}</span><input name="adminProductShippingWeight" type="number" required min="50" max="30000" step="50" [(ngModel)]="productForm.shippingWeightGrams"></label>
     </div>
     <div class="field-grid">
@@ -87,7 +87,7 @@
 <section class="managed-list admin-list" aria-labelledby="admin-products-heading">
   <div class="managed-list-heading"><div><p class="eyebrow">{{ copy('ALL PRODUCTS', 'TOUS LES PRODUITS') }}</p><h2 id="admin-products-heading">{{ copy('Catalog and marketplace', 'Catalogue et marché') }}</h2></div><span>{{ productsTotal }}</span></div>
   @for (product of products; track product.id) {
-    <article class="managed-row"><div class="managed-thumb sprite-{{ product.sprite }}"></div><div><strong>{{ product.name }}</strong><small>{{ product.sellerName }} · {{ product.status }} · {{ product.marketplace ? copy('Marketplace', 'Marché') : copy('Main shop', 'Boutique') }}</small></div><span>{{ product.stock }} {{ copy('in stock', 'en stock') }}</span><b>{{ priceFormatter(product.price, 'USD') }}</b><div class="row-actions"><button type="button" (click)="editProduct.emit(product)">{{ copy('Edit', 'Modifier') }}</button></div></article>
+    <article class="managed-row"><div class="managed-thumb sprite-{{ product.sprite }}"></div><div><strong>{{ product.name }}</strong><small>{{ product.sellerName }} · {{ product.status }} · {{ product.marketplace ? copy('Marketplace', 'Marché') : copy('Main shop', 'Boutique') }}</small></div><span>{{ product.stock }} {{ copy('in stock', 'en stock') }}</span><b>{{ priceFormatter(product.price, 'EUR') }}</b><div class="row-actions"><button type="button" (click)="editProduct.emit(product)">{{ copy('Edit', 'Modifier') }}</button></div></article>
   }
 </section>
 

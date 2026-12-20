@@ -42,7 +42,7 @@ O workflow `quality.yml` executa CI, não deploy. Na consulta de 15/10/2026, a [
 
 ## O que está implementado
 
-- Catálogo e vendedores carregados da API, com paginação e seletor global de preços em USD ou EUR.
+- Catálogo e vendedores carregados da API, com paginação e preços em EUR.
 - Cadastro de cliente ou vendedor, confirmação de e-mail com token + senha, login, logout e recuperação de senha.
 - Perfil pessoal editável com histórico de compras e acesso aos próprios anúncios.
 - Qualquer conta de usuário pode criar um perfil vendedor, preparar rascunhos, publicar, editar estoque e arquivar seus produtos.
@@ -51,7 +51,7 @@ O workflow `quality.yml` executa CI, não deploy. Na consulta de 15/10/2026, a [
 - Senhas com Argon2id, rehash automático, respostas anti-enumeração e limites separados por IP, conta e combinação conta/IP.
 - JSON e campos validados de forma estrita, inclusive objetos internos do checkout; propriedades inesperadas são rejeitadas.
 - Carrinho e favoritos locais reconciliados com preço e estoque atuais do servidor.
-- Página de checkout com endereço europeu, cálculo estimativo de frete bpost no servidor, entrega e total em USD/EUR; cartão e Bancontact, além de débito direto SEPA em EUR quando a conta Stripe o permite.
+- Página de checkout com endereço europeu, cálculo estimativo de frete bpost no servidor e total em EUR. Cartão, Bancontact e débito direto SEPA dependem da configuração da conta Stripe.
 - A API cria pedidos de forma idempotente, valida o payload e reserva estoque em transação; o checkout pode encaminhar a cobrança para o Stripe hospedado ou concluir uma simulação local explicitamente limitada ao desenvolvimento.
 - Histórico de pedidos, formulário de contato e newsletter persistidos.
 - CSP e demais headers de segurança, CORS por allowlist, segredos por ambiente e portas Docker locais.
@@ -114,7 +114,7 @@ docker compose ps
 Cada item público possui uma página própria em `/product/{slug}`. Os cartões abrem essa rota ao clicar na foto, no nome ou na avaliação.
 
 As migrações são idempotentes e rodam antes do Apache. O MySQL não é exposto fora da máquina local.
-O catálogo usa USD como moeda-base. As conversões USD/EUR usam a taxa diária de referência do BCE, guardada em cache no servidor, com a data e a taxa exata gravadas no pedido. Essa taxa é informativa — não é cotação em tempo real nem a taxa de liquidação Stripe. A API atualiza o valor periodicamente, aceita apenas observações recentes (até cinco dias) e suspende a criação de pedidos quando não consegue confirmar uma referência dentro desse prazo. O checkout também recusa uma prévia cambial que mudou desde que o comprador a viu. Fonte: [ECB Data Portal](https://data.ecb.europa.eu/help/api/data).
+O catálogo e os novos pedidos usam EUR. Os valores numéricos existentes no catálogo são interpretados como euros. Revise os preços cadastrados antes de ativar pagamentos. Pedidos históricos mantêm a moeda e os dados originais.
 
 O frete continua sendo uma estimativa local baseada na tabela pública online de tarifas empresariais bpost de 2026, consultada em 04/10/2026. Essa tabela exclui IVA e créditos de expedição; não representa o contrato do vendedor, não consulta a transportadora, não compra etiqueta nem cria rastreio. A versão é registada em cada pedido, mostrada na revisão final e deixa de ser aceita após 31/12/2026, data limite para revisão manual. Antes de vender, confirme os valores do contrato bpost e atualize as tarifas/revisão do calculador. Fonte: [bpost — tarifas empresariais](https://parcel.bpost.be/en/pricing/business).
 

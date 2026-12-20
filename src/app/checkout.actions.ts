@@ -7,7 +7,6 @@ export interface CheckoutViewContext {
   selectedShippingQuote: ShippingQuote | null;
   currentCurrency: Currency;
   paymentPreviewMethod: CheckoutPaymentMethod;
-  convertCurrency(value: number, source: Currency, target: Currency): number;
   copy(english: string, french: string): string;
 }
 
@@ -16,9 +15,7 @@ export function checkoutTotal(this: CheckoutViewContext): number {
 }
 
 export function shippingCost(this: CheckoutViewContext): number {
-  return this.selectedShippingQuote
-    ? this.convertCurrency(this.selectedShippingQuote.amount, 'EUR', this.currentCurrency)
-    : 0;
+  return this.selectedShippingQuote?.amount ?? 0;
 }
 
 export function paymentMethodLabel(this: CheckoutViewContext): string {

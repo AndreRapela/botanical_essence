@@ -9,8 +9,7 @@ final class OrderService
         private readonly RateLimiter $limiter,
         private readonly Mailer $mailer,
         private readonly InventoryService $inventory,
-        private readonly ShippingService $shipping,
-        private readonly ExchangeRateService $exchangeRates
+        private readonly ShippingService $shipping
     )
     {
     }
@@ -19,7 +18,7 @@ final class OrderService
     {
         Validation::allowedFields($input, [
             'idempotencyKey', 'name', 'email', 'address', 'city', 'postalCode', 'region', 'country',
-            'delivery', 'payment', 'currency', 'items', 'exchangeRateToken', 'shippingTariffVersion',
+            'delivery', 'payment', 'currency', 'items', 'shippingTariffVersion',
         ]);
         if (($user['emailVerifiedAt'] ?? null) === null) {
             throw new HttpException('Confirme seu e-mail antes de comprar.', 403);
@@ -48,17 +47,8 @@ final class OrderService
         $country = Validation::requiredString($input, 'country', 2, 80);
         $delivery = Validation::requiredString($input, 'delivery', 3, 60);
         $paymentMethod = Validation::oneOf($input, 'payment', ['bancontact', 'card', 'sepa_debit']);
-        $currency = Validation::oneOf($input, 'currency', ['USD', 'EUR']);
-        $exchangeRateToken = Validation::requiredString($input, 'exchangeRateToken', 64, 64);
-        if (!preg_match('/^[a-f0-9]{64}$/i', $exchangeRateToken)) {
-            throw new HttpException('A prévia cambial expirou. Atualize a página antes de pagar.', 422, [], 'exchange_rate_changed');
-        }
+        $currency = Validation::oneOf($input, 'currency', ['EUR']);
         $shippingTariffVersion = Validation::requiredString($input, 'shippingTariffVersion', 3, 120);
-        if ($paymentMethod === 'sepa_debit' && $currency !== 'EUR') {
-            throw new HttpException('O débito direto SEPA está disponível apenas para pagamentos em euros.', 422, [
-                'currency' => 'SEPA Direct Debit accepts EUR only.',
-            ]);
-        }
         $quantities = CartItems::quantities($input['items'] ?? null);
         $requestHash = hash('sha256', json_encode([
             'name' => $name,
@@ -82,15 +72,6 @@ final class OrderService
             return ['order' => $this->serializeOrder($existingOrder)];
         }
         $this->limiter->assertAllowed('create-order', Request::ip() . '|' . $user['id'], 5, 3600);
-        $exchangeRate = $this->exchangeRates->currentReferenceRate();
-        if (!hash_equals($exchangeRate['rateToken'], $exchangeRateToken)) {
-            throw new HttpException(
-                'A taxa de referência mudou desde a prévia. Confira o novo total e tente novamente.',
-                409,
-                ['currencyRateDate' => $exchangeRate['rateDate']],
-                'exchange_rate_changed'
-            );
-        }
 
         $this->pdo->beginTransaction();
         try {
@@ -115,11 +96,7 @@ final class OrderService
                 if ((int) $product['stock'] < $quantity) {
                     throw new HttpException("Estoque insuficiente para {$product['name']}.", 409);
                 }
-                $isTestProduct = PaymentPolicy::isTestProduct((string) $product['slug']);
                 $unitCents = PaymentPolicy::unitCents((string) $product['slug'], $this->cents((string) $product['price']));
-                if (!$isTestProduct) {
-                    $unitCents = $this->convertUsdCents($unitCents, $currency, $exchangeRate['eurPerUsd']);
-                }
                 $unitPrices[(int) $product['id']] = $unitCents;
                 $subtotalCents += $unitCents * $quantity;
                 $netWeightGrams += (int) $product['shippingWeightGrams'] * $quantity;
@@ -135,7 +112,7 @@ final class OrderService
             }
             $shippingQuote = $this->shipping->selectedQuote($shippingResponse, $delivery);
             $shippingEurCents = (int) $shippingQuote['amountCents'];
-            $shippingCents = $this->convertEurCents($shippingEurCents, $currency, $exchangeRate['usdPerEur']);
+            $shippingCents = $shippingEurCents;
             $totalCents = $subtotalCents + $shippingCents;
             PaymentPolicy::assertOrderAmountAllowed($paymentMethod, $currency, $totalCents);
             $orderNumber = 'BE-' . gmdate('Ymd') . '-' . strtoupper(bin2hex(random_bytes(5)));
@@ -170,9 +147,9 @@ final class OrderService
                 ':shippingSource' => $shippingResponse['source'],
                 ':shippingReviewedAt' => $shippingResponse['tariffReviewedAt'],
                 ':shippingValidThrough' => $shippingResponse['tariffValidThrough'],
-                ':usdPerEur' => number_format($exchangeRate['usdPerEur'], 10, '.', ''),
-                ':fxRateDate' => $exchangeRate['rateDate'],
-                ':fxRateSource' => $exchangeRate['source'],
+                ':usdPerEur' => null,
+                ':fxRateDate' => null,
+                ':fxRateSource' => null,
                 ':paymentMethod' => $paymentMethod,
                 ':subtotal' => $this->decimal($subtotalCents),
                 ':shipping' => $this->decimal($shippingCents),
@@ -380,17 +357,4 @@ final class OrderService
         return ((int) $matches[1] * 100) + (int) str_pad($matches[2] ?? '', 2, '0');
     }
 
-    private function convertUsdCents(int $usdCents, string $currency, float $eurPerUsd): int
-    {
-        return $currency === 'EUR'
-            ? (int) round($usdCents * $eurPerUsd)
-            : $usdCents;
-    }
-
-    private function convertEurCents(int $eurCents, string $currency, float $usdPerEur): int
-    {
-        return $currency === 'USD'
-            ? (int) round($eurCents * $usdPerEur)
-            : $eurCents;
-    }
 }

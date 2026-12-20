@@ -1,18 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 
-import { CurrencyRateMetadata } from './core/catalog.service';
 import { CheckoutDetailsFormComponent } from './checkout-details-form.component';
 
 describe('CheckoutDetailsFormComponent', () => {
-  const currentRate: CurrencyRateMetadata = {
-    currencyRateDate: '2026-10-02',
-    currencyRateSource: 'ecb-daily-reference',
-    currencyRateType: 'daily_reference',
-    currencyRateToken: 'a'.repeat(64),
-    currencyRateStatus: 'current',
-    currencyRateCheckedAt: '2026-10-04T12:00:00Z'
-  };
-
   function create(overrides: Partial<CheckoutDetailsFormComponent> = {}) {
     TestBed.configureTestingModule({ imports: [CheckoutDetailsFormComponent] });
     const fixture = TestBed.createComponent(CheckoutDetailsFormComponent);
@@ -22,8 +12,6 @@ describe('CheckoutDetailsFormComponent', () => {
     fixture.componentRef.setInput('language', overrides.language ?? 'en');
     fixture.componentRef.setInput('currency', overrides.currency ?? 'EUR');
     fixture.componentRef.setInput('selectedMethod', overrides.selectedMethod ?? 'bancontact');
-    fixture.componentRef.setInput('rateMetadata', overrides.rateMetadata === undefined ? currentRate : overrides.rateMetadata);
-    fixture.componentRef.setInput('euroPerDollar', overrides.euroPerDollar === undefined ? 0.92 : overrides.euroPerDollar);
     fixture.detectChanges();
     return fixture;
   }
@@ -60,36 +48,10 @@ describe('CheckoutDetailsFormComponent', () => {
     fixture.destroy();
   });
 
-  it('shows the advisory ECB conversion and distinguishes informational reference from settlement', () => {
+  it('shows payment in euros', () => {
     const fixture = create();
-    const element: HTMLElement = fixture.nativeElement;
-    const note = element.querySelector('.payment-local-note')!;
-
-    expect(note.textContent).toContain('Stripe charges this order in EUR');
-    expect(note.textContent).toContain('ECB daily reference dated 2026-10-02');
-    expect(note.textContent).toContain('1 USD = 0.9200 EUR');
-    expect(note.textContent).toContain('not a live FX quote');
-    expect(note.textContent).toContain('Stripe settlement rate');
-    fixture.destroy();
-  });
-
-  it('clearly states checkout is paused when no current ECB reference is available', () => {
-    const fixture = create({
-      rateMetadata: { ...currentRate, currencyRateDate: null, currencyRateToken: null, currencyRateStatus: 'unavailable' },
-      euroPerDollar: null
-    });
-    const note: HTMLElement = (fixture.nativeElement as HTMLElement).querySelector('.payment-local-note')!;
-
-    expect(note.textContent).toContain('checkout is paused');
-    expect(note.textContent).not.toContain('1 USD =');
-    fixture.destroy();
-  });
-
-  it('explains when another request is refreshing a still-valid cached ECB reference', () => {
-    const fixture = create({ rateMetadata: { ...currentRate, currencyRateStatus: 'refresh_in_progress' } });
-    const note: HTMLElement = (fixture.nativeElement as HTMLElement).querySelector('.payment-local-note')!;
-
-    expect(note.textContent).toContain('using the recent cached reference while its refresh completes');
+    const note = (fixture.nativeElement as HTMLElement).querySelector('.payment-local-note');
+    expect(note?.textContent).toContain('Stripe charges this order in EUR');
     fixture.destroy();
   });
 

@@ -57,7 +57,7 @@ const product: Product = {
   marketplace: false,
   averageRating: 0,
   reviewCount: 0,
-  currency: 'USD'
+  currency: 'EUR'
 };
 
 function bootStorefront(page: string = 'home', queryParams: Record<string, string> = {}) {
@@ -92,9 +92,7 @@ function bootStorefront(page: string = 'home', queryParams: Record<string, strin
   http.expectOne('/api/products?page=1&limit=100').flush({
     data: [product],
     meta: {
-      page: 1, limit: 100, total: 1, pages: 1, baseCurrency: 'USD', currencyRates: { USD: 1, EUR: 0.89 },
-      currencyRateDate: '2026-10-02', currencyRateSource: 'ecb-daily-reference', currencyRateType: 'daily_reference',
-      currencyRateToken: 'c'.repeat(64), currencyRateStatus: 'current', currencyRateCheckedAt: '2026-10-04T12:00:00Z'
+      page: 1, limit: 100, total: 1, pages: 1, baseCurrency: 'EUR'
     }
   });
   fixture.detectChanges();
@@ -455,12 +453,7 @@ describe('StorefrontComponent', () => {
       component.checkoutForm.delivery = '';
     }, 'Calculate delivery before continuing'],
     ['stale shipping quote', (component: StorefrontComponent) => { component.shippingQuoteRequestKey = 'old-address|old-cart'; }, 'Recalculate delivery for the current address and cart'],
-    ['unavailable exchange reference', (component: StorefrontComponent) => { component.catalog.currencyRateMetadata.set(null); }, 'Checkout is paused because the recent ECB exchange reference is unavailable'],
-    ['missing tariff version', (component: StorefrontComponent) => { component.shippingQuoteResponse = null; }, 'Recalculate the shipping estimate before continuing'],
-    ['euro-only method with USD', (component: StorefrontComponent) => {
-      component.currentCurrency = 'USD';
-      component.paymentPreviewMethod = 'bancontact';
-    }, 'Bancontact and SEPA Direct Debit are charged in euros']
+    ['missing tariff version', (component: StorefrontComponent) => { component.shippingQuoteResponse = null; }, 'Recalculate the shipping estimate before continuing']
   ] as const)('refuses to create an order when checkout has %s', (_case, alter, expectedMessage) => {
     const { fixture, http } = bootStorefront('checkout');
     const component = fixture.componentInstance;
@@ -489,7 +482,7 @@ describe('StorefrontComponent', () => {
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-shell-test');
     expect(request.request.body).toMatchObject({
-      currency: 'EUR', exchangeRateToken: 'c'.repeat(64), shippingTariffVersion: 'bpost-public-2026-v1',
+      currency: 'EUR', shippingTariffVersion: 'bpost-public-2026-v1',
       delivery: 'bpost_home', payment: 'bancontact', items: [{ productId: product.id, quantity: cartQuantity }]
     });
     const order: OrderSummary = {
@@ -683,7 +676,7 @@ describe('StorefrontComponent', () => {
     http.expectOne('/api/auth/demo-accounts').flush({ enabled: false, accounts: [] });
     http.expectOne('/api/products?page=1&limit=100').flush({
       data: [product],
-      meta: { page: 1, limit: 100, total: 1, pages: 1, baseCurrency: 'USD', currencyRates: { USD: 1, EUR: 0.89 }, currencyRateDate: '2026-10-02', currencyRateSource: 'ecb-daily-reference', currencyRateType: 'daily_reference', currencyRateToken: 'b'.repeat(64), currencyRateStatus: 'current', currencyRateCheckedAt: '2026-10-04T12:00:00Z' }
+      meta: { page: 1, limit: 100, total: 1, pages: 1, baseCurrency: 'EUR' }
     });
     fixture.detectChanges();
 
@@ -691,17 +684,10 @@ describe('StorefrontComponent', () => {
     const emptySummaryItems = fixture.componentInstance.checkoutSummaryItems;
     expect(fixture.componentInstance.checkoutSummaryItems).toBe(emptySummaryItems);
     fixture.componentInstance.store.add(product);
-    fixture.componentInstance.currentCurrency = 'EUR';
     const populatedSummaryItems = fixture.componentInstance.checkoutSummaryItems;
     expect(populatedSummaryItems).not.toBe(emptySummaryItems);
     expect(populatedSummaryItems[0]).toMatchObject({ id: product.id, name: product.name, quantity: 2 });
     expect(fixture.componentInstance.checkoutSummaryItems).toBe(populatedSummaryItems);
-    const rates = fixture.componentInstance.catalog.currencyRates();
-    fixture.componentInstance.catalog.currencyRates.set({ ...rates, EUR: 0.55 });
-    const repricedSummaryItems = fixture.componentInstance.checkoutSummaryItems;
-    expect(repricedSummaryItems).not.toBe(populatedSummaryItems);
-    expect(repricedSummaryItems[0].lineTotal).not.toBe(populatedSummaryItems[0].lineTotal);
-    expect(fixture.componentInstance.checkoutSummaryItems).toBe(repricedSummaryItems);
 
     for (const name of ['checkoutName', 'checkoutEmail', 'address', 'postalCode', 'city', 'checkoutRegion', 'checkoutCountry']) {
       const field = element.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`);
@@ -764,7 +750,7 @@ describe('StorefrontComponent', () => {
     http.expectOne('/api/auth/demo-accounts').flush({ enabled: false, accounts: [] });
     http.expectOne('/api/products?page=1&limit=100').flush({
       data: [product],
-      meta: { page: 1, limit: 100, total: 1, pages: 1, baseCurrency: 'USD', currencyRates: { USD: 1, EUR: 0.89 }, currencyRateDate: '2026-10-02', currencyRateSource: 'ecb-daily-reference', currencyRateType: 'daily_reference', currencyRateToken: 'a'.repeat(64), currencyRateStatus: 'current', currencyRateCheckedAt: '2026-10-04T12:00:00Z' }
+      meta: { page: 1, limit: 100, total: 1, pages: 1, baseCurrency: 'EUR' }
     });
     fixture.detectChanges();
 
@@ -857,9 +843,7 @@ describe('StorefrontComponent', () => {
     lookup.flush({
       data: [],
       meta: {
-        page: 1, limit: 1, total: 0, pages: 1, baseCurrency: 'USD', currencyRates: { USD: 1, EUR: 0.89 },
-        currencyRateDate: '2026-10-02', currencyRateSource: 'ecb-daily-reference', currencyRateType: 'daily_reference',
-        currencyRateToken: 'd'.repeat(64), currencyRateStatus: 'current', currencyRateCheckedAt: '2026-10-04T12:00:00Z'
+        page: 1, limit: 1, total: 0, pages: 1, baseCurrency: 'EUR'
       }
     });
 
@@ -986,9 +970,7 @@ describe('CatalogService', () => {
   let service: CatalogService;
   let http: HttpTestingController;
   const meta = (page: number, total: number, pages: number) => ({
-    page, limit: 100, total, pages, baseCurrency: 'USD' as const, currencyRates: { USD: 1, EUR: 0.89 },
-    currencyRateDate: '2026-10-02', currencyRateSource: 'ecb-daily-reference' as const, currencyRateType: 'daily_reference' as const,
-    currencyRateToken: 'a'.repeat(64), currencyRateStatus: 'current' as const, currencyRateCheckedAt: '2026-10-04T12:00:00Z'
+    page, limit: 100, total, pages, baseCurrency: 'EUR'
   });
 
   beforeEach(() => {
@@ -1034,24 +1016,12 @@ describe('CatalogService', () => {
     expect(service.error()).toBe('catalog-unavailable');
   });
 
-  it('does not fall back to a fixed EUR rate when the ECB reference is unavailable', () => {
+  it('loads catalog prices in EUR without exchange rates', () => {
     service.load().subscribe();
-    http.expectOne('/api/products?page=1&limit=100').flush({
-      data: [product],
-      meta: {
-        ...meta(1, 1, 1),
-        currencyRates: { USD: 1, EUR: null },
-        currencyRateDate: null,
-        currencyRateToken: null,
-        currencyRateStatus: 'unavailable'
-      }
-    });
-
-    expect(service.currencyRates()).toEqual({ USD: 1, EUR: null });
-    expect(service.currencyRateMetadata()?.currencyRateToken).toBeNull();
-    expect(service.currencyRateMetadata()?.currencyRateStatus).toBe('unavailable');
-  });
-});
+    http.expectOne('/api/products?page=1&limit=100').flush({ data: [product], meta: meta(1, 1, 1) });
+    expect(service.products()[0].currency).toBe('EUR');
+    expect(service.loaded()).toBe(true);
+  });});
 
 describe('AuthService', () => {
   let service: AuthService;

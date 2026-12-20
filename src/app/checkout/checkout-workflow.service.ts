@@ -4,18 +4,16 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize } from 'rxjs';
 
 import { AuthService } from '../core/auth.service';
-import { CatalogService } from '../core/catalog.service';
 import { CommerceService } from '../core/commerce.service';
 import { StoreService } from '../core/store.service';
 import type { Currency, OrderSummary } from '../storefront.models';
-import { checkoutPaymentMethodForCurrency, checkoutPreviewIssue, shippingQuoteKey } from './checkout-policy';
+import { checkoutPreviewIssue, shippingQuoteKey } from './checkout-policy';
 import type { CheckoutWorkflowEffects } from './checkout-workflow.context';
 import { CheckoutWorkflowState } from './checkout-workflow.state';
 
 @Injectable({ providedIn: 'root' })
 export class CheckoutWorkflowService {
   private readonly auth = inject(AuthService);
-  private readonly catalog = inject(CatalogService);
   private readonly commerce = inject(CommerceService);
   private readonly store = inject(StoreService);
   private readonly state = inject(CheckoutWorkflowState);
@@ -56,19 +54,10 @@ export class CheckoutWorkflowService {
       state.checkoutError = effects.copy('Recalculate delivery for the current address and cart before continuing.', 'Recalculez la livraison pour l’adresse et le panier actuels avant de continuer.');
       return;
     }
-    const exchangeRate = this.catalog.currencyRateMetadata();
-    if (!exchangeRate?.currencyRateToken || exchangeRate.currencyRateStatus === 'unavailable') {
-      state.checkoutError = effects.copy('Checkout is paused because the recent ECB exchange reference is unavailable. Please try again later.', 'Le paiement est suspendu car le taux de référence récent de la BCE est indisponible. Veuillez réessayer plus tard.');
-      return;
-    }
     const tariffVersion = state.shippingQuoteResponse?.tariffVersion;
     if (!tariffVersion) {
       effects.calculateShipping();
       state.checkoutError = effects.copy('Recalculate the shipping estimate before continuing.', 'Recalculez l’estimation de livraison avant de continuer.');
-      return;
-    }
-    if (checkoutPaymentMethodForCurrency(effects.currency, state.paymentPreviewMethod) !== state.paymentPreviewMethod) {
-      state.checkoutError = effects.copy('Bancontact and SEPA Direct Debit are charged in euros. Switch the currency to EUR or choose card.', 'Bancontact et le débit direct SEPA sont débités en euros. Passez en EUR ou choisissez la carte.');
       return;
     }
 
@@ -89,7 +78,6 @@ export class CheckoutWorkflowService {
       delivery: state.selectedShippingQuote.id,
       payment: state.paymentPreviewMethod,
       currency: effects.currency,
-      exchangeRateToken: exchangeRate.currencyRateToken,
       shippingTariffVersion: tariffVersion,
       items: this.store.cart().map((line) => ({ productId: line.id, quantity: line.quantity }))
     }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {

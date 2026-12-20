@@ -1,7 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 
-import { CurrencyRateMetadata } from './core/catalog.service';
 import { CheckoutPaymentMethod } from './checkout/checkout-policy';
 import { Currency, Language } from './storefront.models';
 import { CheckoutPaymentMethodsComponent } from './checkout-payment-methods.component';
@@ -26,8 +25,6 @@ export class CheckoutDetailsFormComponent {
   @Input() language: Language = 'en';
   @Input() currency: Currency = 'EUR';
   @Input() selectedMethod: CheckoutPaymentMethod = 'card';
-  @Input() rateMetadata: CurrencyRateMetadata | null = null;
-  @Input() euroPerDollar: number | null = null;
 
   @Output() readonly contactChange = new EventEmitter<CheckoutContactChange>();
   @Output() readonly selectedMethodChange = new EventEmitter<CheckoutPaymentMethod>();

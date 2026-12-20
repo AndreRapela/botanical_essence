@@ -60,7 +60,7 @@ export interface Product {
   marketplace: boolean;
   averageRating: number;
   reviewCount: number;
-  currency: 'USD';
+  currency: 'EUR';
   testPrice?: boolean;
 }
 

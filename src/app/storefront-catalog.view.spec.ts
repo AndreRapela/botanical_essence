@@ -36,7 +36,7 @@ function product(
     marketplace,
     averageRating: 0,
     reviewCount: 0,
-    currency: 'USD'
+    currency: 'EUR'
   };
 }
 

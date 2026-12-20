@@ -11,7 +11,6 @@ require_once $source . '/CartItems.php';
 require_once $source . '/ShippingTariffCalculator.php';
 require_once $source . '/PaymentPolicy.php';
 require_once $source . '/RuntimeConfiguration.php';
-require_once $source . '/ExchangeRateService.php';
 require_once $source . '/Mailer.php';
 require_once $source . '/AdminNotificationService.php';
 require_once $source . '/AuthService.php';
@@ -86,14 +85,13 @@ try {
     }
     $limiter = new RateLimiter($pdo);
     $inventory = new InventoryService($pdo);
-    $exchangeRates = new ExchangeRateService($pdo);
     $mailer = new Mailer();
     $adminNotifications = new AdminNotificationService($pdo, $mailer);
     $auth = new AuthService($pdo, $mailer, $limiter, $adminNotifications);
     $accounts = new AccountService($pdo, $limiter);
-    $catalog = new CatalogService($pdo, $exchangeRates);
+    $catalog = new CatalogService($pdo);
     $shipping = new ShippingService($pdo, $limiter);
-    $orders = new OrderService($pdo, $limiter, $mailer, $inventory, $shipping, $exchangeRates);
+    $orders = new OrderService($pdo, $limiter, $mailer, $inventory, $shipping);
     $withdrawals = new WithdrawalService($pdo, $limiter, $mailer);
     $payments = new PaymentService($pdo, $limiter, $orders, $inventory, new StripeGateway(), $withdrawals, $mailer);
     $messages = new MessageService($pdo, $limiter, $adminNotifications);

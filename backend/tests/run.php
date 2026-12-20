@@ -600,8 +600,7 @@ $tests = [
             $limiter,
             new Mailer(),
             new InventoryService($pdo),
-            new ShippingService($pdo, $limiter),
-            new ExchangeRateService($pdo)
+            new ShippingService($pdo, $limiter)
         );
 
         $firstPage = $service->listForUser(['id' => 7]);

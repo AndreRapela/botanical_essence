@@ -22,7 +22,7 @@ const product: Product = {
   marketplace: true,
   averageRating: 4.6,
   reviewCount: 8,
-  currency: 'USD'
+  currency: 'EUR'
 };
 
 describe('ProductCardComponent', () => {

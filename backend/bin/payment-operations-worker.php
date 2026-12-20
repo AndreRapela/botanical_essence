@@ -12,7 +12,6 @@ require_once dirname(__DIR__) . '/src/ShippingTariffCalculator.php';
 require_once dirname(__DIR__) . '/src/PaymentPolicy.php';
 require_once dirname(__DIR__) . '/src/RuntimeConfiguration.php';
 require_once dirname(__DIR__) . '/src/PaymentWorkerHeartbeat.php';
-require_once dirname(__DIR__) . '/src/ExchangeRateService.php';
 require_once dirname(__DIR__) . '/src/Mailer.php';
 require_once dirname(__DIR__) . '/src/InventoryService.php';
 require_once dirname(__DIR__) . '/src/ShippingService.php';
@@ -57,9 +56,8 @@ function runPaymentOperationsBatch(): bool
         $limiter = new RateLimiter($pdo);
         $mailer = new Mailer();
         $inventory = new InventoryService($pdo);
-        $exchangeRates = new ExchangeRateService($pdo);
         $shipping = new ShippingService($pdo, $limiter);
-        $orders = new OrderService($pdo, $limiter, $mailer, $inventory, $shipping, $exchangeRates);
+        $orders = new OrderService($pdo, $limiter, $mailer, $inventory, $shipping);
         $withdrawals = new WithdrawalService($pdo, $limiter, $mailer);
         $payments = new PaymentService($pdo, $limiter, $orders, $inventory, new StripeGateway(), $withdrawals, $mailer);
         $releasedReservations = 0;

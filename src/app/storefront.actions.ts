@@ -36,14 +36,9 @@ export interface NewsletterActionContext extends RequestActionContext {
   currentLanguage: Language;
 }
 
-export interface CurrencyConversionContext {
-  catalog: Pick<CatalogService, 'currencyRates'>;
-}
-
 export interface PriceFormattingContext {
   currentCurrency: Currency;
   locale: string;
-  convertCurrency(value: number, source: Currency, target: Currency): number;
   copy(english: string, french: string): string;
 }
 
@@ -100,13 +95,7 @@ export function submitNewsletter(this: NewsletterActionContext): void {
   }
 
 export function formatPrice(this: PriceFormattingContext, value: number, sourceCurrency?: Currency): string {
-    const amount = sourceCurrency
-      ? this.convertCurrency(value, sourceCurrency, this.currentCurrency)
-      : value;
-    if (!Number.isFinite(amount)) {
-      return this.copy('Price unavailable until the exchange reference is restored.', 'Prix indisponible jusqu’au rétablissement du taux de référence.');
-    }
-    return amount.toLocaleString(this.locale, { style: 'currency', currency: this.currentCurrency });
+    return value.toLocaleString(this.locale, { style: 'currency', currency: sourceCurrency ?? this.currentCurrency });
   }
 
 export function showToast(this: ToastActionContext, message: string): void {
@@ -123,23 +112,6 @@ export function initialLanguage(): Language {
     } catch {
       return 'en';
     }
-  }
-
-export function initialCurrency(): Currency {
-    try {
-      return window.localStorage.getItem('botanical-currency') === 'USD' ? 'USD' : 'EUR';
-    } catch {
-      return 'EUR';
-    }
-  }
-
-export function convertCurrency(this: CurrencyConversionContext, value: number, source: Currency, target: Currency): number {
-    if (source === target) return value;
-    const euroPerDollar = this.catalog.currencyRates().EUR;
-    if (euroPerDollar === null || euroPerDollar <= 0) return Number.NaN;
-    const valueInUsd = source === 'EUR' ? value / euroPerDollar : value;
-    const converted = target === 'EUR' ? valueInUsd * euroPerDollar : valueInUsd;
-    return Math.round((converted + Number.EPSILON) * 100) / 100;
   }
 
 export function refreshCatalog(this: CatalogRefreshContext): void {

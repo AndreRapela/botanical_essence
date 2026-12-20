@@ -78,7 +78,7 @@ export class AdminCatalogManagementComponent {
     status: 'draft', marketplace: true, featured: false
   };
   @Input() storeForm: AdminStoreForm = { id: 0, displayName: '', bio: '', city: '', region: '', country: '' };
-  @Input() priceFormatter: (value: number, sourceCurrency?: 'USD' | 'EUR') => string = (value, currency = 'USD') =>
+  @Input() priceFormatter: (value: number, sourceCurrency?: 'USD' | 'EUR') => string = (value, currency = 'EUR') =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
 
   @Output() readonly editUser = new EventEmitter<AdminUser>();

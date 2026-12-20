@@ -21,7 +21,7 @@ final class CheckoutSessionService
     public function startCheckout(array $input, array $user): array
     {
         $method = Validation::oneOf($input, 'payment', ['bancontact', 'card', 'sepa_debit']);
-        $currency = Validation::oneOf($input, 'currency', ['USD', 'EUR']);
+        $currency = Validation::oneOf($input, 'currency', ['EUR']);
         if (in_array($method, ['bancontact', 'sepa_debit'], true) && $currency !== 'EUR') {
             throw new HttpException('Bancontact e débito direto SEPA exigem que a compra seja finalizada em euros. Selecione EUR para continuar.', 422, [
                 'currency' => 'Bancontact accepts EUR only.',

@@ -51,7 +51,7 @@ function refundHistoryPaymentService(PDO $pdo, StripeGateway $gateway): PaymentS
     withEnvironment(['PAYMENT_EXECUTION_MODE' => 'stripe_test'], static function () use ($pdo, $gateway, &$service): void {
         $limiter = new RateLimiter($pdo); $inventory = new InventoryService($pdo);
         $orders = new OrderService($pdo, $limiter, new Mailer(), $inventory,
-            new ShippingService($pdo, $limiter), new ExchangeRateService($pdo));
+            new ShippingService($pdo, $limiter));
         $service = new PaymentService($pdo, $limiter, $orders, $inventory, $gateway);
     });
     if (!$service instanceof PaymentService) throw new LogicException('The real payment service could not be initialized.');
