@@ -1,3 +1,17 @@
+<ng-template #passwordToggle>
+  <button type="button" (click)="showPasswordChange.emit(!showPassword)"
+          [attr.aria-label]="showPassword ? copy('Hide password', 'Masquer le mot de passe') : copy('Show password', 'Afficher le mot de passe')">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      @if (showPassword) {
+        <path d="M3 3l18 18M9.5 5.3A11 11 0 0 1 12 5c6.5 0 10 7 10 7a18 18 0 0 1-3 4M6 6.8A18 18 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 5-1.3M10 10a3 3 0 0 0 4 4"/>
+      } @else {
+        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+        <circle cx="12" cy="12" r="3"/>
+      }
+    </svg>
+  </button>
+</ng-template>
+
 <div class="auth-form-component">
   <div class="auth-form-wrap">
     <button class="auth-back" type="button" (click)="navigateHome.emit()">← {{ copy('Back to the shop', 'Retour à la boutique') }}</button>
@@ -17,7 +31,7 @@
           </div>
           <div class="password-field">
             <input id="login-password" name="loginPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" required [(ngModel)]="loginForm.password" placeholder="••••••••">
-            <button type="button" (click)="showPasswordChange.emit(!showPassword)" [attr.aria-label]="copy('Show password', 'Afficher le mot de passe')">{{ showPassword ? '×' : '○' }}</button>
+            <ng-container [ngTemplateOutlet]="passwordToggle"></ng-container>
           </div>
         </div>
         <div class="form-options"><label><input type="checkbox" name="rememberMe" [ngModel]="rememberMe" (ngModelChange)="rememberMeChange.emit($event)"> {{ copy('Remember me', 'Se souvenir de moi') }}</label></div>
@@ -36,7 +50,13 @@
         <div class="register-field-grid">
           <label class="field"><span>{{ copy('Full name', 'Nom complet') }}</span><input name="registerName" type="text" autocomplete="name" required [(ngModel)]="registerForm.name" [placeholder]="copy('How should we call you?', 'Comment devons-nous vous appeler ?')"></label>
           <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="registerEmail" type="email" autocomplete="email" required [(ngModel)]="registerForm.email" placeholder="you@email.com"></label>
-          <label class="field"><span>{{ copy('Create a password', 'Créez un mot de passe') }}</span><div class="password-field"><input name="registerPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="register-hint" [(ngModel)]="registerForm.password" placeholder="••••••••"><button type="button" (click)="showPasswordChange.emit(!showPassword)" [attr.aria-label]="copy('Show password', 'Afficher le mot de passe')">{{ showPassword ? '×' : '○' }}</button></div></label>
+          <div class="field">
+            <label for="register-password">{{ copy('Create a password', 'Créez un mot de passe') }}</label>
+            <div class="password-field">
+              <input id="register-password" name="registerPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="register-hint" [(ngModel)]="registerForm.password" placeholder="••••••••">
+              <ng-container [ngTemplateOutlet]="passwordToggle"></ng-container>
+            </div>
+          </div>
           <label class="field"><span>{{ copy('Confirm password', 'Confirmez le mot de passe') }}</span><input name="confirmPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" [(ngModel)]="registerForm.confirmPassword" placeholder="••••••••"></label>
           @if (registerForm.role === 'seller') {
             <label class="field"><span>{{ copy('Store name', 'Nom de la boutique') }}</span><input name="storeName" required maxlength="120" [(ngModel)]="registerForm.storeName"></label>

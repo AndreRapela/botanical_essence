@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
@@ -30,7 +31,7 @@ export interface ResetPasswordFormState {
 @Component({
   selector: 'app-auth-form',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, NgTemplateOutlet],
   templateUrl: './auth-form.component.html',
   styleUrl: './auth-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush

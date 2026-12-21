@@ -55,6 +55,28 @@ describe('AuthFormComponent', () => {
     fixture.destroy();
   });
 
+  it('updates the eye icon and its accessible action when password visibility changes', () => {
+    const { fixture, component } = create('register');
+    const element: HTMLElement = fixture.nativeElement;
+    const toggle = element.querySelector('.password-field button') as HTMLButtonElement;
+    const password = element.querySelector('[name="registerPassword"]') as HTMLInputElement;
+    expect(toggle.getAttribute('aria-label')).toBe('Show password');
+    expect(toggle.querySelector('svg[aria-hidden="true"] circle')).not.toBeNull();
+    expect(password.type).toBe('password');
+
+    fixture.componentRef.setInput('showPassword', true);
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+    expect(toggle.querySelector('svg path')).not.toBeNull();
+    expect(toggle.querySelector('circle')).toBeNull();
+    expect(password.type).toBe('text');
+    const visibility = vi.fn();
+    component.showPasswordChange.subscribe(visibility);
+    toggle.click();
+    expect(visibility).toHaveBeenCalledWith(false);
+    fixture.destroy();
+  });
+
   it('keeps seller registration fields conditional and emits submit and auth-mode changes', () => {
     const { fixture, component } = create('register');
     const element: HTMLElement = fixture.nativeElement;
