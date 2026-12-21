@@ -19,6 +19,11 @@ services:
     environment:
       APP_ENV: development
   backend:
-    environment: *demo-environment
+    environment:
+      <<: *demo-environment
+      DEMO_AUTH_SMTP: ${DEMO_AUTH_SMTP:-false}
   payment-operations:
-    environment: *demo-environment
+    environment:
+      <<: *demo-environment
+      MAIL_USERNAME: ""
+      MAIL_PASSWORD: ""

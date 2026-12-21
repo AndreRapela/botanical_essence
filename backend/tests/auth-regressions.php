@@ -38,6 +38,28 @@ function authRegressionDatabase(): ?PDO
 }
 
 return [
+    'demo SMTP is opt-in, validates the relay and only delivers authentication mail' => static function (): void {
+        $local = [
+            'APP_ENV' => 'development', 'APP_URL' => 'http://localhost:4300',
+            'PAYMENT_EXECUTION_MODE' => 'local_simulation', 'STRIPE_SECRET_KEY' => '',
+            'MAIL_TRANSPORT' => 'log', 'MAIL_FROM' => 'sender@example.test',
+            'MAIL_HOST' => 'smtp.example.test', 'MAIL_USERNAME' => '', 'MAIL_PASSWORD' => '',
+            'DEMO_AUTH_SMTP' => 'true',
+        ];
+        withEnvironment($local, static function (): void {
+            RuntimeConfiguration::assertSafeStartup();
+            assertSameValue('smtp', RuntimeConfiguration::mailTransport(forAuthentication: true));
+            assertSameValue('log', RuntimeConfiguration::mailTransport());
+        });
+        withEnvironment([...$local, 'MAIL_HOST' => ''], static function (): void {
+            assertHttpException(static fn () => RuntimeConfiguration::assertSafeStartup(), 503);
+        });
+        foreach ([['DEMO_AUTH_SMTP' => null], ['DEMO_AUTH_SMTP' => 'false'], ['APP_ENV' => 'test']] as $override) {
+            withEnvironment([...$local, ...$override], static function (): void {
+                assertSameValue('log', RuntimeConfiguration::mailTransport(forAuthentication: true));
+            });
+        }
+    },
     'password recovery emails private, expiring links and revokes all links and sessions on use' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;
@@ -46,18 +68,18 @@ return [
         $mailer = new RegistrationTestMailer();
         $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
         $input = ['email' => 'ana@example.test'];
-        $request = static function (string $environment, string $transport) use ($service, $input, $mailer): string {
+        $request = static function (string $environment, string $transport, bool $demoSmtp = false) use ($service, $input, $mailer): string {
             $count = count($mailer->messages);
             $url = '';
-            withEnvironment(['APP_ENV' => $environment, 'MAIL_TRANSPORT' => $transport, 'APP_URL' => 'https://shop.example.test/'],
-                static function () use ($environment, $transport, $service, $input, $mailer, $count, &$url): void {
+            withEnvironment(['APP_ENV' => $environment, 'MAIL_TRANSPORT' => $transport, 'DEMO_AUTH_SMTP' => $demoSmtp ? 'true' : 'false', 'APP_URL' => 'https://shop.example.test/'],
+                static function () use ($environment, $transport, $demoSmtp, $service, $input, $mailer, $count, &$url): void {
                     $response = $service->requestPasswordReset($input);
                     assertSameValue($count + 1, count($mailer->messages));
                     $message = $mailer->messages[$count];
                     assertSameValue($input['email'], $message['recipient']);
                     assertTrueValue(str_contains($message['text'], '30 minutos'));
                     assertTrueValue((bool) preg_match('~https://shop\.example\.test/reset-password#token=([a-f0-9]{64})~', $message['text'], $matches));
-                    if ($environment === 'development' && $transport === 'log') {
+                    if ($environment === 'development' && $transport === 'log' && !$demoSmtp) {
                         assertTrueValue($matches[0] === ($response['developmentResetUrl'] ?? null));
                     } else {
                         assertTrueValue($response === []);
@@ -70,7 +92,7 @@ return [
         assertTrueValue(hash('sha256', $expired) === $pdo->query('SELECT token_hash FROM password_reset_tokens')->fetchColumn());
         $pdo->exec('UPDATE password_reset_tokens SET expires_at = CURRENT_TIMESTAMP - INTERVAL 1 SECOND');
         assertHttpException(static fn () => $service->resetPassword(['token' => $expired, 'password' => 'Abc1234!']), 422);
-        $sibling = $request('development', 'smtp');
+        $sibling = $request('development', 'log', true);
         $token = $request('development', 'log');
         assertTrueValue($sibling !== $token);
         assertHttpException(static fn () => $service->requestPasswordReset($input), 429);

@@ -11,11 +11,9 @@ final class Mailer implements MailTransport
 {
     private readonly string $transport;
 
-    public function __construct()
+    public function __construct(bool $forAuthentication = false)
     {
-        $environment = strtolower(trim((string) (getenv('APP_ENV') ?: 'production')));
-        $defaultTransport = in_array($environment, ['development', 'test'], true) ? 'log' : 'smtp';
-        $this->transport = strtolower(trim((string) (getenv('MAIL_TRANSPORT') ?: $defaultTransport)));
+        $this->transport = RuntimeConfiguration::mailTransport($forAuthentication);
     }
 
     public function send(string $recipient, string $subject, string $text): void

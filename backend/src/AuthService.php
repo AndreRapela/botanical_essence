@@ -435,7 +435,7 @@ final class AuthService
             }
             return [];
         }
-        if (getenv('APP_ENV') === 'development' && (getenv('MAIL_TRANSPORT') ?: 'log') === 'log') {
+        if (getenv('APP_ENV') === 'development' && RuntimeConfiguration::mailTransport(forAuthentication: true) === 'log') {
             return ['developmentResetUrl' => $url];
         }
         return [];

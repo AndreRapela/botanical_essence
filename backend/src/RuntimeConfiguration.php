@@ -144,10 +144,19 @@ final class RuntimeConfiguration
         }
     }
 
+    public static function mailTransport(bool $forAuthentication = false): string
+    {
+        $environment = strtolower(trim((string) (getenv('APP_ENV') ?: 'production')));
+        if ($forAuthentication && $environment === 'development' && getenv('DEMO_AUTH_SMTP') === 'true') {
+            return 'smtp';
+        }
+        $defaultTransport = in_array($environment, ['development', 'test'], true) ? 'log' : 'smtp';
+        return strtolower(trim((string) (getenv('MAIL_TRANSPORT') ?: $defaultTransport)));
+    }
+
     private static function assertMailConfiguration(string $environment): void
     {
-        $defaultTransport = in_array($environment, ['development', 'test'], true) ? 'log' : 'smtp';
-        $transport = strtolower(trim((string) (getenv('MAIL_TRANSPORT') ?: $defaultTransport)));
+        $transport = self::mailTransport();
         if (!in_array($transport, ['log', 'smtp'], true)) {
             throw new HttpException('MAIL_TRANSPORT inválido. Use smtp; log só é aceito em development ou test.', 503, [], 'invalid_mail_transport');
         }
@@ -155,7 +164,7 @@ final class RuntimeConfiguration
             throw new HttpException('MAIL_TRANSPORT=log é proibido em staging e production porque grava links e tokens de autenticação em disco.', 503, [], 'unsafe_mail_transport');
         }
 
-        if ($transport === 'smtp') {
+        if (self::mailTransport(forAuthentication: true) === 'smtp') {
             $from = trim((string) (getenv('MAIL_FROM') ?: 'no-reply@botanicalessence.be'));
             if (!filter_var($from, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $from)) {
                 throw new HttpException('MAIL_FROM precisa ser um endereço de e-mail válido.', 503, [], 'invalid_mail_from');

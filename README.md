@@ -120,7 +120,9 @@ O frete continua sendo uma estimativa local baseada na tabela pública online de
 
 ### E-mails em desenvolvimento
 
-Com `APP_ENV=development` e `MAIL_TRANSPORT=log`, mensagens de confirmação, recuperação, pedido e aviso de nova loja são gravadas em `backend/storage/mail.log`. Somente nessa configuração, a tela de recuperação também oferece o botão **Open local reset link** para testar a troca de senha. O aviso de nova loja é enviado a todas as contas administradoras ativas e com e-mail confirmado.
+Com `APP_ENV=development` e `MAIL_TRANSPORT=log`, por padrão as mensagens de confirmação, recuperação, pedido e aviso de nova loja são gravadas em `backend/storage/mail.log`. A tela de recuperação oferece **Open local reset link** apenas quando a recuperação usa o log local. O aviso de nova loja é enviado a todas as contas administradoras ativas e com e-mail confirmado.
+
+Para enviar e-mails reais de cadastro e recuperação na demonstração com `docker-compose.demo-data.yml`, defina `DEMO_AUTH_SMTP=true` no `.env` privado, configure os campos SMTP abaixo e recrie o serviço `backend`. Mantenha `MAIL_TRANSPORT=log` para as demais mensagens. Os links usam o `APP_URL` da instalação que gerou o pedido. Se ele apontar para `localhost`, abra o link no mesmo computador. Para voltar ao modo local, defina `DEMO_AUTH_SMTP=false` e recrie o serviço.
 
 Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exatas em `CORS_ALLOWED_ORIGINS` e `MAIL_TRANSPORT=smtp`. Defina `MAIL_HOST`, `MAIL_PORT` e `MAIL_ENCRYPTION=tls` (STARTTLS, normalmente porta 587) ou `smtps` (TLS implícito, normalmente porta 465); se o relay exigir autenticação, forneça `MAIL_USERNAME` e `MAIL_PASSWORD` juntos pelo cofre de segredos. A API e o worker recusam iniciar se esses valores estiverem ausentes ou inválidos. O envio usa PHPMailer com validação TLS e não depende de MTA/sendmail local no container. `MAIL_TRANSPORT=log` só pode ser usado em development/test, pois grava links de uso único no arquivo local; `mail()` nativo não é um transporte suportado.
 

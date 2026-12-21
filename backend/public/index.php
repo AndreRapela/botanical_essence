@@ -87,7 +87,7 @@ try {
     $inventory = new InventoryService($pdo);
     $mailer = new Mailer();
     $adminNotifications = new AdminNotificationService($pdo, $mailer);
-    $auth = new AuthService($pdo, $mailer, $limiter, $adminNotifications);
+    $auth = new AuthService($pdo, new Mailer(forAuthentication: true), $limiter, $adminNotifications);
     $accounts = new AccountService($pdo, $limiter);
     $catalog = new CatalogService($pdo);
     $shipping = new ShippingService($pdo, $limiter);
