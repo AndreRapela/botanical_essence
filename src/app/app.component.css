@@ -1,3 +1,5 @@
+@import '../button-defaults.css';
+
 :host { display: block; min-height: 100vh; overflow-x: hidden; }
 
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -652,12 +654,7 @@ h2 em { color: var(--green-700); font-style: italic; }
   .quantity button { height: 44px; width: 44px; }
   .mobile-bottom-nav { align-items: center; background: rgba(250,248,241,.97); border: 1px solid rgba(38,54,31,.12); border-radius: 26px 26px 0 0; bottom: 0; box-shadow: 0 -10px 35px rgba(38,54,31,.12); display: grid; grid-template-columns: repeat(4, 1fr); height: calc(78px + env(safe-area-inset-bottom, 0px)); left: 0; padding: 8px 8px calc(6px + env(safe-area-inset-bottom, 0px)); position: fixed; right: 0; z-index: 70; }
   .mobile-bottom-nav button {
-    appearance: none;
-    background: transparent;
-    border: 0;
-    box-shadow: none;
     padding: 0;
-    -webkit-tap-highlight-color: transparent;
     align-items: center;
     color: #4f584b;
     display: flex;

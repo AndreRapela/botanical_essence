@@ -86,6 +86,41 @@ test('storefront, catalog, product, checkout and policy pages fit mobile widths'
   expect(uncaughtErrors).toEqual([]);
 });
 
+async function expectPlainButtons(buttons, count) {
+  await expect(buttons).toHaveCount(count);
+  const styles = await buttons.evaluateAll((items) => items.map((button) => {
+    const style = getComputedStyle(button);
+    return [style.backgroundColor, style.borderWidth, style.boxShadow];
+  }));
+  expect(styles).toEqual(Array(count).fill(['rgba(0, 0, 0, 0)', '0px', 'none']));
+}
+
+test('mobile menu, bag and back to shop stay transparent when pressed and after closing drawers', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 840 });
+  await page.goto('/verify-email');
+  const header = page.locator('.mobile-header');
+  const back = page.getByRole('button', { name: /Back to the shop/i });
+  const controls = header.getByRole('button').or(back);
+  await expect(back).toBeVisible();
+  await page.addStyleTag({ content: 'button { appearance: revert; background: revert; border: revert; }' });
+  await expectPlainButtons(controls, 3);
+  for (const name of ['Open menu', 'Open shopping bag']) {
+    const trigger = header.getByRole('button', { name });
+    await trigger.hover();
+    await page.mouse.down();
+    await expectPlainButtons(controls, 3);
+    await page.mouse.up();
+    const drawer = page.getByRole('dialog');
+    await expect(drawer).toBeVisible();
+    await drawer.getByRole('button', { name: /^Close / }).click();
+    await expect(drawer).toBeHidden();
+    await expectPlainButtons(controls, 3);
+  }
+  await back.click();
+  await expect(page).toHaveURL('/');
+  await expectPlainButtons(header.getByRole('button'), 2);
+});
+
 test('mobile navigation keeps only the current icon active and all four buttons unboxed', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 840 });
   await page.goto('/verify-email');
@@ -100,11 +135,7 @@ test('mobile navigation keeps only the current icon active and all four buttons 
     await expect(page).toHaveURL(path);
     await expect(nav.locator('button.active')).toHaveCount(1);
     await expect(buttons.nth(index)).toHaveClass(/active/);
-    const styles = await buttons.evaluateAll((items) => items.map((button) => {
-      const style = getComputedStyle(button);
-      return [style.backgroundColor, style.borderWidth, style.boxShadow];
-    }));
-    expect(styles).toEqual(Array(4).fill(['rgba(0, 0, 0, 0)', '0px', 'none']));
+    await expectPlainButtons(buttons, 4);
   }
 });
 
