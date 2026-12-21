@@ -142,10 +142,12 @@ export function applyLanguage(this: PageTitleContext, language: Language): void 
       shop: { en: 'The botanical shop', fr: 'La boutique botanique' }, marketplace: { en: 'Botanical marketplace', fr: 'Marché botanique' },
       product: { en: this.selectedProduct?.name ?? 'Product details', fr: this.selectedProduct?.name ?? 'Détails du produit' },
       essence: { en: 'Our essence', fr: 'Notre essence' }, favorites: { en: 'Your favorites', fr: 'Vos favoris' },
-      account: {
-        en: this.user ? 'Your account' : this.authMode === 'register' ? 'Create account' : this.authMode === 'forgot' ? 'Recover password' : 'Sign in',
-        fr: this.user ? 'Votre compte' : this.authMode === 'register' ? 'Créer un compte' : this.authMode === 'forgot' ? 'Récupérer le mot de passe' : 'Connexion'
-      },
+      account: this.authMode === 'forgot' ? { en: 'Forgot password', fr: 'Mot de passe oublié' }
+        : this.authMode === 'reset' ? { en: 'Reset password', fr: 'Réinitialiser le mot de passe' }
+        : {
+          en: this.user ? 'Your account' : this.authMode === 'register' ? 'Create account' : 'Sign in',
+          fr: this.user ? 'Votre compte' : this.authMode === 'register' ? 'Créer un compte' : 'Connexion'
+        },
       seller: { en: 'Seller studio', fr: 'Espace vendeur' },
       admin: { en: 'Marketplace moderation', fr: 'Modération du marché' },
       checkout: { en: 'Payment', fr: 'Paiement' }, contact: { en: 'Contact us', fr: 'Nous contacter' },

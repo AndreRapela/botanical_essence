@@ -47,6 +47,7 @@ export class AuthFormComponent {
   @Input({ required: true }) loginForm!: LoginFormState;
   @Input({ required: true }) registerForm!: RegisterFormState;
   @Input({ required: true }) forgotEmail = '';
+  @Input() hasResetToken = false;
   @Input({ required: true }) resetForm!: ResetPasswordFormState;
   @Input({ required: true }) verificationPassword = '';
   @Input() verificationEmail = '';

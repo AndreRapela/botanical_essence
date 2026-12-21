@@ -120,7 +120,7 @@ O frete continua sendo uma estimativa local baseada na tabela pública online de
 
 ### E-mails em desenvolvimento
 
-Com `APP_ENV=development` e `MAIL_TRANSPORT=log`, mensagens de confirmação, recuperação, pedido e aviso de nova loja são gravadas em `backend/storage/mail.log`. A interface também mostra o link de confirmação/recuperação somente nesse ambiente. O aviso de nova loja é enviado a todas as contas administradoras ativas e com e-mail confirmado.
+Com `APP_ENV=development` e `MAIL_TRANSPORT=log`, mensagens de confirmação, recuperação, pedido e aviso de nova loja são gravadas em `backend/storage/mail.log`. Somente nessa configuração, a tela de recuperação também oferece o botão **Open local reset link** para testar a troca de senha. O aviso de nova loja é enviado a todas as contas administradoras ativas e com e-mail confirmado.
 
 Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exatas em `CORS_ALLOWED_ORIGINS` e `MAIL_TRANSPORT=smtp`. Defina `MAIL_HOST`, `MAIL_PORT` e `MAIL_ENCRYPTION=tls` (STARTTLS, normalmente porta 587) ou `smtps` (TLS implícito, normalmente porta 465); se o relay exigir autenticação, forneça `MAIL_USERNAME` e `MAIL_PASSWORD` juntos pelo cofre de segredos. A API e o worker recusam iniciar se esses valores estiverem ausentes ou inválidos. O envio usa PHPMailer com validação TLS e não depende de MTA/sendmail local no container. `MAIL_TRANSPORT=log` só pode ser usado em development/test, pois grava links de uso único no arquivo local; `mail()` nativo não é um transporte suportado.
 
@@ -128,7 +128,7 @@ Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exa
 
 O cadastro envia um código aleatório de oito dígitos por e-mail. Para ativar a conta, informe o e-mail, o código e a senha criada no cadastro. O código expira em 24 horas e só pode ser usado uma vez. Para solicitar outro código, repita o cadastro com o mesmo e-mail e senha. Links de confirmação antigos continuam aceitos.
 
-Os tokens de recuperação permanecem no fragmento de URL. Para enviar e-mails reais, configure SMTP e MAIL_FROM no ambiente privado. O Compose de demonstração grava mensagens no log local.
+Em [Entrar](http://localhost:4300/login) ou no cadastro, selecione **Forgot password?** e informe o e-mail de uma conta ativa e confirmada. A resposta é a mesma para endereços cadastrados e desconhecidos. O link enviado por e-mail vale por 30 minutos e carrega o token no fragmento da URL. A nova senha deve ter de 8 a 128 caracteres. Ao salvá-la, o sistema invalida os outros links de recuperação e as sessões anteriores da conta. Para enviar e-mails reais, configure SMTP e `MAIL_FROM` no ambiente privado.
 
 Se a API ficar atrás de proxies, habilite `TRUST_PROXY_HEADERS=true` e configure `TRUSTED_PROXY_IPS` com os IPs/CIDRs exatos dos proxies de borda. `TRUSTED_PROXY_HOSTS` aceita somente nomes de serviço internos simples, como `frontend` quando essa for a origem de conexão da API; verifique que o Compose passe esse host explicitamente. Sem configuração, o PHP confia apenas em loopback. O endereço do cliente é resolvido da direita para a esquerda na cadeia `X-Forwarded-For`, parando no primeiro salto não confiável, o que ignora prefixos forjados pelo cliente quando os proxies confiáveis acrescentam os endereços de origem. Cadeias inválidas, acima de 32 saltos ou acima de 4 KiB falham para o peer TCP observado. Configure cada proxy para sobrescrever ou acrescentar corretamente esse header e nunca confie em headers encaminhados diretamente da internet.
 

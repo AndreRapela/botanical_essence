@@ -67,6 +67,7 @@ try {
     STRIPE_SECRET_KEY: '',
     STRIPE_WEBHOOK_SECRET: '',
     PLAYWRIGHT_OUTPUT_DIR: resultsDir,
+    E2E_MAIL_LOG: join(storageDir, 'mail.log'),
   });
 } catch (error) {
   taskError = error;

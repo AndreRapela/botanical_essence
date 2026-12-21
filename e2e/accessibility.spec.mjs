@@ -26,6 +26,8 @@ const publicPages = [
   { name: 'delivery policy', path: '/deliveries' },
   { name: 'returns policy', path: '/returns' },
   { name: 'login', path: '/login' },
+  { name: 'forgot password', path: '/forgot-password' },
+  { name: 'reset without a link', path: '/reset-password' },
   { name: 'registration', path: '/login', prepare: async (page) => {
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
     await page.getByRole('group', { name: /account access options|options d’accès au compte/i })

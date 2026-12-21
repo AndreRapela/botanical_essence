@@ -38,6 +38,74 @@ function authRegressionDatabase(): ?PDO
 }
 
 return [
+    'password recovery emails private, expiring links and revokes all links and sessions on use' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $pdo->exec("INSERT INTO users (name, email, password_hash, role, status, auth_version, email_verified_at)
+            VALUES ('Ana Silva', 'ana@example.test', 'original', 'customer', 'active', 3, CURRENT_TIMESTAMP)");
+        $mailer = new RegistrationTestMailer();
+        $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        $input = ['email' => 'ana@example.test'];
+        $request = static function (string $environment, string $transport) use ($service, $input, $mailer): string {
+            $count = count($mailer->messages);
+            $url = '';
+            withEnvironment(['APP_ENV' => $environment, 'MAIL_TRANSPORT' => $transport, 'APP_URL' => 'https://shop.example.test/'],
+                static function () use ($environment, $transport, $service, $input, $mailer, $count, &$url): void {
+                    $response = $service->requestPasswordReset($input);
+                    assertSameValue($count + 1, count($mailer->messages));
+                    $message = $mailer->messages[$count];
+                    assertSameValue($input['email'], $message['recipient']);
+                    assertTrueValue(str_contains($message['text'], '30 minutos'));
+                    assertTrueValue((bool) preg_match('~https://shop\.example\.test/reset-password#token=([a-f0-9]{64})~', $message['text'], $matches));
+                    if ($environment === 'development' && $transport === 'log') {
+                        assertTrueValue($matches[0] === ($response['developmentResetUrl'] ?? null));
+                    } else {
+                        assertTrueValue($response === []);
+                    }
+                    $url = $matches[1];
+                });
+            return $url;
+        };
+        $expired = $request('production', 'smtp');
+        assertTrueValue(hash('sha256', $expired) === $pdo->query('SELECT token_hash FROM password_reset_tokens')->fetchColumn());
+        $pdo->exec('UPDATE password_reset_tokens SET expires_at = CURRENT_TIMESTAMP - INTERVAL 1 SECOND');
+        assertHttpException(static fn () => $service->resetPassword(['token' => $expired, 'password' => '12345678']), 422);
+        $sibling = $request('development', 'smtp');
+        $token = $request('development', 'log');
+        assertTrueValue($sibling !== $token);
+        assertHttpException(static fn () => $service->requestPasswordReset($input), 429);
+        assertHttpException(static fn () => $service->resetPassword(['token' => $token, 'password' => '1234567']), 422, 'password');
+        assertSameValue('original', $pdo->query('SELECT password_hash FROM users')->fetchColumn());
+        $service->resetPassword(['token' => $token, 'password' => '12345678']);
+        $user = $pdo->query('SELECT password_hash, auth_version FROM users')->fetch();
+        assertTrueValue(password_verify('12345678', $user['password_hash']));
+        assertSameValue(4, (int) $user['auth_version']);
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM password_reset_tokens')->fetchColumn());
+        foreach ([$sibling, $token] as $used) {
+            assertHttpException(static fn () => $service->resetPassword(['token' => $used, 'password' => '87654321']), 422);
+        }
+    },
+    'password recovery skips unknown and pending accounts and removes undelivered links' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $pdo->exec("INSERT INTO users (name, email, password_hash, role, status, email_verified_at)
+            VALUES ('Ana Silva', 'ana@example.test', 'original', 'customer', 'active', CURRENT_TIMESTAMP),
+                   ('New User', 'pending@example.test', 'original', 'customer', 'pending', NULL)");
+        $mailer = new class implements MailTransport {
+            public int $attempts = 0;
+            public function send(string $recipient, string $subject, string $text): void
+            {
+                $this->attempts++;
+                throw new RuntimeException('SMTP unavailable');
+            }
+        };
+        $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        foreach (['absent@example.test', 'pending@example.test', 'ana@example.test'] as $email) {
+            assertTrueValue($service->requestPasswordReset(['email' => $email]) === []);
+        }
+        assertSameValue(1, $mailer->attempts);
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM password_reset_tokens')->fetchColumn());
+    },
     'registration sends a single-use code that confirms the matching account' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;

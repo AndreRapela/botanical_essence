@@ -60,10 +60,11 @@ const product: Product = {
   currency: 'EUR'
 };
 
-function bootStorefront(page: string = 'home', queryParams: Record<string, string> = {}) {
+function bootStorefront(page: string = 'home', queryParams: Record<string, string> = {}, authMode = 'login', info?: unknown) {
   window.localStorage.clear();
   window.sessionStorage.clear();
   const router = {
+    currentNavigation: () => ({ extras: { info } }),
     navigate: vi.fn().mockResolvedValue(true),
     navigateByUrl: vi.fn().mockResolvedValue(true)
   };
@@ -75,7 +76,7 @@ function bootStorefront(page: string = 'home', queryParams: Record<string, strin
       {
         provide: ActivatedRoute,
         useValue: {
-          data: of({ page }),
+          data: of({ page, authMode }),
           paramMap: of(convertToParamMap({})),
           queryParamMap: of(convertToParamMap(queryParams)),
           fragment: of(null)
@@ -100,6 +101,74 @@ function bootStorefront(page: string = 'home', queryParams: Record<string, strin
 }
 
 describe('StorefrontComponent', () => {
+  it('carries only the email through a recovery navigation and clears old results when edited', () => {
+    const { fixture, router } = bootStorefront('account');
+    const email = 'ana@example.test';
+    fixture.componentInstance.loginForm = { email, password: 'private' };
+    fixture.componentInstance.switchAuth('forgot');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/forgot-password', { info: { recoveryEmail: email } });
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    const recovery = bootStorefront('account', {}, 'forgot', { recoveryEmail: email });
+    const component = recovery.fixture.componentInstance;
+    expect(component.forgotEmail).toBe(email);
+    component.submitForgotPassword();
+    component.submitForgotPassword();
+    const request = recovery.http.expectOne('/api/auth/forgot-password');
+    expect(request.request.body).toEqual({ email });
+    expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-shell-test');
+    request.flush({ developmentResetUrl: '/reset-password#token=local' });
+    expect(component.authSuccess).toContain('inbox');
+    expect(component.authActionUrl).toBeTruthy();
+    component.updateForgotEmail('another@example.test');
+    expect(component.authSuccess).toBe('');
+    expect(component.authActionUrl).toBe('');
+    component.submitForgotPassword();
+    recovery.http.expectOne('/api/auth/forgot-password').flush({}, { status: 429, statusText: 'Too Many Requests' });
+    expect(component.authError).toContain('try again later');
+    recovery.http.verify();
+    recovery.fixture.destroy();
+  });
+
+  it('accepts matching eight-character passwords and replaces the reset link with sign-in', () => {
+    const { fixture, http, router } = bootStorefront('account', {}, 'reset');
+    const component = fixture.componentInstance;
+    const token = 'a'.repeat(64);
+    component.resetToken = token;
+    component.resetForm = { password: '1234567', confirmPassword: '1234567' };
+    component.submitResetPassword();
+    expect(component.authError).toContain('8');
+    component.resetForm.password = '12345678';
+    component.submitResetPassword();
+    expect(component.authError).toContain('match');
+    http.expectNone('/api/auth/reset-password');
+    component.resetForm.confirmPassword = '12345678';
+    component.submitResetPassword();
+    const request = http.expectOne('/api/auth/reset-password');
+    expect(request.request.body).toEqual({ token, password: '12345678' });
+    request.flush({ message: 'Accepted' });
+    expect(component.resetToken).toBe('');
+    expect(component.resetForm.password).toBe('');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true, info: 'password-reset' });
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('offers a new link after the server rejects an expired token', () => {
+    const { fixture, http } = bootStorefront('account', {}, 'reset');
+    const component = fixture.componentInstance;
+    component.resetToken = 'b'.repeat(64);
+    component.resetForm = { password: '12345678', confirmPassword: '12345678' };
+    component.submitResetPassword();
+    http.expectOne('/api/auth/reset-password').flush({}, { status: 422, statusText: 'Expired' });
+    expect(component.resetToken).toBe('');
+    expect(component.resetForm.password).toBe('');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Request a new link');
+    http.verify();
+    fixture.destroy();
+  });
+
   it('submits registration with an eight-character password', async () => {
     const { fixture, http } = bootStorefront('account');
     const component = fixture.componentInstance;

@@ -221,8 +221,11 @@ export function submitRegister(this: AuthActionsContext): void {
   }
 
 export function submitForgotPassword(this: AuthActionsContext): void {
+    if (this.authLoading) return;
     this.authError = '';
     this.authSuccess = '';
+    this.authActionUrl = '';
+    this.forgotEmail = this.forgotEmail.trim();
     if (!this.forgotEmail) {
       this.authError = this.copy('Enter your email address.', 'Saisissez votre adresse e-mail.');
       return;
@@ -232,24 +235,33 @@ export function submitForgotPassword(this: AuthActionsContext): void {
       next: (response) => {
         this.authLoading = false;
         this.authActionUrl = response.developmentResetUrl ?? '';
-        this.authSuccess = this.copy('If this email is registered, recovery instructions are on their way.', 'Si cet e-mail est enregistré, les instructions de récupération ont été envoyées.');
+        this.authSuccess = this.copy(
+          'If this email matches a confirmed account, we’ll send a reset link. Check your inbox and spam folder.',
+          'Si cette adresse correspond à un compte confirmé, nous enverrons un lien de réinitialisation. Vérifiez votre boîte de réception et vos courriers indésirables.'
+        );
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
-        this.authError = this.apiError(error, this.copy('We could not send the recovery email. Try again.', 'Nous n’avons pas pu envoyer l’e-mail. Réessayez.'));
+        this.authError = error.status === 429
+          ? this.copy('Too many requests. Please try again later.', 'Trop de demandes. Réessayez plus tard.')
+          : error.status === 422
+            ? this.copy('Enter a valid email address.', 'Saisissez une adresse e-mail valide.')
+            : this.copy('We could not request a reset link. Please try again.', 'Impossible de demander le lien. Réessayez.');
       }
     });
   }
 
 export function submitResetPassword(this: AuthActionsContext): void {
+    if (this.authLoading || !this.resetToken) return;
     this.authError = '';
     this.authSuccess = '';
-    if (!this.resetToken) {
-      this.authError = this.copy('This recovery link is incomplete.', 'Ce lien de récupération est incomplet.');
+    const length = Array.from(this.resetForm.password).length;
+    if (length < 8 || length > 128) {
+      this.authError = this.copy('Use 8 to 128 characters.', 'Utilisez de 8 à 128 caractères.');
       return;
     }
-    if (Array.from(this.resetForm.password).length < 8 || Array.from(this.resetForm.password).length > 128 || this.resetForm.password !== this.resetForm.confirmPassword) {
-      this.authError = this.copy('Use matching passwords with at least 8 characters.', 'Utilisez des mots de passe identiques d’au moins 8 caractères.');
+    if (this.resetForm.password !== this.resetForm.confirmPassword) {
+      this.authError = this.copy('The passwords do not match.', 'Les mots de passe ne correspondent pas.');
       return;
     }
     this.authLoading = true;
@@ -258,14 +270,18 @@ export function submitResetPassword(this: AuthActionsContext): void {
         this.authLoading = false;
         this.auth.markSignedOut();
         this.clearSensitiveSessionData();
-        this.resetForm = { password: '', confirmPassword: '' };
-        void this.router.navigateByUrl('/login').then(() => {
-          this.authSuccess = this.copy('Password changed. You can sign in now.', 'Mot de passe modifié. Vous pouvez vous connecter.');
-        });
+        void this.router.navigateByUrl('/login', { replaceUrl: true, info: 'password-reset' });
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
-        this.authError = this.apiError(error, this.copy('We could not reset the password.', 'Impossible de modifier le mot de passe.'));
+        if (error.status === 422 && !error.error?.details?.password) {
+          this.resetToken = '';
+          this.resetForm = { password: '', confirmPassword: '' };
+          return;
+        }
+        this.authError = error.status === 429
+          ? this.copy('Too many attempts. Please try again later.', 'Trop de tentatives. Réessayez plus tard.')
+          : this.copy('We could not reset the password. Please try again.', 'Impossible de modifier le mot de passe. Réessayez.');
       }
     });
   }

@@ -372,20 +372,19 @@ final class AuthService
         $email = Validation::email($input);
         $this->limiter->assertAllowed('forgot-password-ip', Request::ip(), 10, 3600);
         $this->limiter->assertAllowed('forgot-password-account', $email, 3, 3600);
-        $statement = $this->pdo->prepare(
-            'SELECT id, name FROM users
-             WHERE email = :email AND status = \'active\' AND email_verified_at IS NOT NULL
-             LIMIT 1'
-        );
-        $statement->execute([':email' => $email]);
-        $user = $statement->fetch();
-        if (!$user) {
-            return [];
-        }
-
-        $plainToken = bin2hex(random_bytes(32));
         $this->pdo->beginTransaction();
         try {
+            $statement = $this->pdo->prepare(
+                'SELECT id, name, email FROM users
+                 WHERE email = :email AND status = \'active\' AND email_verified_at IS NOT NULL
+                 LIMIT 1 FOR UPDATE'
+            );
+            $statement->execute([':email' => $email]);
+            $user = $statement->fetch();
+            if (!$user) {
+                $this->pdo->commit();
+                return [];
+            }
             $cleanup = $this->pdo->prepare(
                 'DELETE FROM password_reset_tokens
                  WHERE user_id = :userId AND (used_at IS NOT NULL OR expires_at <= CURRENT_TIMESTAMP)'
@@ -400,11 +399,13 @@ final class AuthService
                 $this->pdo->commit();
                 return [];
             }
+            $plainToken = bin2hex(random_bytes(32));
+            $tokenHash = hash('sha256', $plainToken);
             $token = $this->pdo->prepare(
                 'INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
                  VALUES (:userId, :hash, CURRENT_TIMESTAMP + INTERVAL 30 MINUTE)'
             );
-            $token->execute([':userId' => $user['id'], ':hash' => hash('sha256', $plainToken)]);
+            $token->execute([':userId' => $user['id'], ':hash' => $tokenHash]);
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) {
@@ -415,21 +416,34 @@ final class AuthService
         $url = rtrim(getenv('APP_URL') ?: 'http://localhost:4300', '/') . '/reset-password#token=' . rawurlencode($plainToken);
         try {
             $this->mailer->send(
-                $email,
+                $user['email'],
                 'Redefina sua senha Botanical Essence',
-                "Olá, {$user['name']}!\n\nRedefina sua senha: {$url}\n\nO link expira em 30 minutos."
+                "Olá, {$user['name']}!\n\nRecebemos um pedido para redefinir sua senha na Botanical Essence. "
+                . "Abra este link para escolher uma nova senha.\n\n{$url}\n\n"
+                . "O link vale por 30 minutos e só pode ser usado uma vez.\n\n"
+                . "Se você não fez o pedido, ignore esta mensagem. Sua senha continua a mesma."
             );
         } catch (Throwable $exception) {
-            error_log('Falha ao enviar recuperação de senha: ' . $exception->getMessage());
+            error_log('Falha ao enviar recuperação de senha: ' . get_class($exception));
+            try {
+                $this->pdo->prepare('DELETE FROM password_reset_tokens WHERE token_hash = :hash')
+                    ->execute([':hash' => $tokenHash]);
+            } catch (Throwable $cleanupException) {
+                error_log('Falha ao remover token de recuperação não enviado: ' . get_class($cleanupException));
+            }
+            return [];
         }
-        return ['developmentResetUrl' => $this->developmentUrl($url)];
+        if (getenv('APP_ENV') === 'development' && (getenv('MAIL_TRANSPORT') ?: 'log') === 'log') {
+            return ['developmentResetUrl' => $url];
+        }
+        return [];
     }
 
     public function resetPassword(array $input): void
     {
         Validation::allowedFields($input, ['token', 'password']);
         $plainToken = isset($input['token']) && is_string($input['token']) ? $input['token'] : '';
-        if (!preg_match('/^[a-f0-9]{64}$/', $plainToken)) {
+        if (!preg_match('/^[a-f0-9]{64}$/D', $plainToken)) {
             throw new HttpException('Link de recuperação inválido.', 422);
         }
         $this->limiter->assertAllowed('reset-password-ip', Request::ip(), 20, 3600);
@@ -446,6 +460,7 @@ final class AuthService
                    AND token.used_at IS NULL
                    AND token.expires_at > CURRENT_TIMESTAMP
                    AND user_account.status = \'active\'
+                   AND user_account.email_verified_at IS NOT NULL
                  FOR UPDATE'
             );
             $statement->execute([':hash' => $hash]);
@@ -512,10 +527,5 @@ final class AuthService
     private function passwordAlgorithm(): string|int
     {
         return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_DEFAULT;
-    }
-
-    private function developmentUrl(string $url): ?string
-    {
-        return (getenv('APP_ENV') ?: 'production') === 'development' ? $url : null;
     }
 }

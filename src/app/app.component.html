@@ -383,7 +383,7 @@
         <div class="auth-art-copy"><p class="eyebrow light">{{ copy('A SPACE OF YOUR OWN', 'UN ESPACE À VOUS') }}</p><p class="auth-art-title">{{ copy('Keep everything you cultivate,', 'Gardez tout ce que vous cultivez,') }}<br><em>{{ copy('close at hand.', 'à portée de main.') }}</em></p><p>{{ copy('Save favorites, follow orders and, if you grow too, share your work with our community.', 'Enregistrez vos favoris, suivez vos commandes et, si vous cultivez aussi, partagez votre travail avec notre communauté.') }}</p></div>
       </section>
       <section class="auth-panel">
-        @if (user && authMode !== 'reset' && authMode !== 'verify') {
+        @if (user && authMode !== 'forgot' && authMode !== 'reset' && authMode !== 'verify') {
           <div class="account-view">
             <p class="eyebrow">{{ copy('MY BOTANICAL SPACE', 'MON ESPACE BOTANIQUE') }}</p>
             <div class="account-greeting"><span>{{ user.name.charAt(0) }}</span><div><h1>{{ copy('Welcome,', 'Bienvenue,') }}<br><em>{{ user.name.split(' ')[0] }}</em></h1><p>{{ user.email }}</p></div></div>
@@ -441,7 +441,9 @@
             [(rememberMe)]="rememberMe"
             [loginForm]="loginForm"
             [registerForm]="registerForm"
-            [(forgotEmail)]="forgotEmail"
+            [forgotEmail]="forgotEmail"
+            (forgotEmailChange)="updateForgotEmail($event)"
+            [hasResetToken]="!!resetToken"
             [resetForm]="resetForm"
             [(verificationPassword)]="verificationPassword"
             [(verificationEmail)]="verificationEmail"

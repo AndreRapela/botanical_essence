@@ -1,4 +1,4 @@
-app-auth-form { display: block; max-width: 580px; width: 100%; }
+:host { display: block; max-width: 580px; width: 100%; }
 .auth-form-component { color: var(--ink); }
 .auth-form-wrap { max-width: 580px; width: 100%; }
 .auth-back { color: #5e6859; font-size: 13px; margin-bottom: 18px; min-height: 44px; padding: 7px 0; }
@@ -15,7 +15,9 @@ app-auth-form { display: block; max-width: 580px; width: 100%; }
 .form-heading > p:last-child { color: #6b7367; font-size: 15px; line-height: 1.6; margin: 16px 0 26px; }
 .auth-form-component p { margin-top: 0; }
 .field { display: block; margin: 15px 0; }
-.field > span { color: var(--green-700); display: block; font-size: 12px; font-weight: 600; letter-spacing: .05em; margin-bottom: 8px; }
+.field > span, .password-label label { color: var(--green-700); display: block; font-size: 12px; font-weight: 600; letter-spacing: .05em; }
+.field > span { margin-bottom: 8px; }
+.password-label { align-items: center; display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: space-between; margin-bottom: 4px; }
 .field input, .field textarea { background: #fff; border: 1px solid rgba(38,54,31,.2); border-radius: 2px; color: var(--ink); font: inherit; font-size: 15px; min-height: 54px; outline: 0; padding: 0 16px; transition: border-color .2s, box-shadow .2s; width: 100%; }
 .field textarea { min-height: 140px; padding-bottom: 14px; padding-top: 14px; resize: vertical; }
 .field input:focus, .field textarea:focus { border-color: var(--green-700); box-shadow: 0 0 0 3px rgba(76,98,61,.09); }
@@ -25,7 +27,7 @@ app-auth-form { display: block; max-width: 580px; width: 100%; }
 .form-options { align-items: center; display: flex; font-size: 13px; justify-content: space-between; margin: 12px 0 22px; }
 .form-options label, .terms { align-items: center; color: #667060; display: flex; gap: 8px; }
 .form-options input, .terms input { accent-color: var(--green-800); height: 17px; width: 17px; }
-.form-options button, .auth-switch-copy button { color: var(--green-700); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.recovery-link, .auth-switch-copy button { color: var(--green-700); font-size: 13px; font-weight: 600; min-height: 28px; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 .button { align-items: center; border-radius: 999px; display: inline-flex; font-size: 13px; font-weight: 600; gap: 16px; justify-content: center; min-height: 52px; padding: 0 25px; transition: transform .25s ease, background-color .25s ease; }
 .button:hover { transform: translateY(-2px); }
 .button-green { background: var(--green-800); color: #fff; }
@@ -64,10 +66,10 @@ app-auth-form { display: block; max-width: 580px; width: 100%; }
 .demo-login p { color: #525a4f; font-size: 10px; margin: 10px 0 0; }
 .password-hint { color: #4f584b; font-size: 11px; margin: -4px 0 12px; }
 @media (max-width: 980px) {
-  app-auth-form { max-width: 480px; }
+  :host { max-width: 480px; }
   .auth-back { margin-bottom: 18px; }
   .auth-tabs { margin-bottom: 26px; }
-  .auth-tabs button, .form-options button { min-height: 44px; }
+  .auth-tabs button, .recovery-link, .auth-switch-copy button { min-height: 44px; }
   .form-heading h1 { font-size: clamp(34px, 8vw, 40px); }
   .form-heading > p:last-child { font-size: 14px; line-height: 1.55; margin: 14px 0 24px; }
   .field { margin: 14px 0; }

@@ -355,7 +355,10 @@ export class StorefrontComponent {
   constructor() {
     this.applyLanguage(this.currentLanguage);
     this.auth.sessionChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      // The initial session response can arrive after the reset link was parsed.
+      const initialToken = this.authMode === 'reset' && !this.auth.ready() && this.user ? this.resetToken : '';
       this.clearSensitiveSessionData();
+      this.resetToken = initialToken;
       if (!this.user) {
         void this.router.navigateByUrl('/login');
       } else if (this.auth.ready()) {
@@ -372,6 +375,14 @@ export class StorefrontComponent {
       this.authMode = (data['authMode'] as AuthMode | undefined) ?? 'login';
       this.authError = '';
       this.authSuccess = '';
+      if (this.currentPage === 'account') {
+        const info = this.router.currentNavigation()?.extras.info;
+        if (this.authMode === 'forgot' && info && typeof info === 'object' && 'recoveryEmail' in info && typeof info.recoveryEmail === 'string') {
+          this.forgotEmail = info.recoveryEmail;
+        } else if (this.authMode === 'login' && info === 'password-reset') {
+          this.authSuccess = this.copy('Password changed. You can sign in now.', 'Mot de passe modifié. Vous pouvez vous connecter.');
+        }
+      }
       this.applyLanguage(this.currentLanguage);
       if (this.currentPage === 'account' && this.user) this.loadAccountData();
       if (this.currentPage === 'seller' && this.user && this.user.role !== 'admin') this.loadSellerDashboard();
@@ -393,7 +404,8 @@ export class StorefrontComponent {
     combineLatest([this.route.queryParamMap, this.route.fragment]).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe(([params, fragment]) => {
       const fragmentToken = new URLSearchParams(fragment ?? '').get('token') ?? '';
       const legacyToken = params.get('token') ?? '';
-      this.resetToken = fragmentToken || legacyToken;
+      const token = fragmentToken || legacyToken;
+      this.resetToken = /^[a-f0-9]{64}$/.test(token) ? token : '';
       if (legacyToken && !fragmentToken) {
         void this.router.navigate([], {
           relativeTo: this.route,
@@ -709,7 +721,20 @@ export class StorefrontComponent {
     this.authSuccess = '';
     this.authActionUrl = '';
     this.closeLayers();
-    void this.router.navigateByUrl(path);
+    if (authMode === 'forgot') {
+      const email = this.authMode === 'register' ? this.registerForm.email : this.loginForm.email;
+      // Navigation info only lives for this transition, outside the URL and browser history.
+      void this.router.navigateByUrl(path, { info: { recoveryEmail: email.trim() } });
+    } else {
+      void this.router.navigateByUrl(path);
+    }
+  }
+
+  updateForgotEmail(email: string): void {
+    this.forgotEmail = email;
+    this.authError = '';
+    this.authSuccess = '';
+    this.authActionUrl = '';
   }
 
   toggleMenu(): void {

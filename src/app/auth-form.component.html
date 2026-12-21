@@ -10,8 +10,17 @@
         @if (authError) { <div class="form-notice error" role="alert">{{ authError }}</div> }
         @if (authSuccess) { <div class="form-notice success" role="status">✓ {{ authSuccess }}</div> }
         <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="loginEmail" type="email" autocomplete="email" required [(ngModel)]="loginForm.email" placeholder="you@email.com"></label>
-        <label class="field"><span>{{ copy('Password', 'Mot de passe') }}</span><div class="password-field"><input name="loginPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" required [(ngModel)]="loginForm.password" placeholder="••••••••"><button type="button" (click)="showPasswordChange.emit(!showPassword)" [attr.aria-label]="copy('Show password', 'Afficher le mot de passe')">{{ showPassword ? '×' : '○' }}</button></div></label>
-        <div class="form-options"><label><input type="checkbox" name="rememberMe" [ngModel]="rememberMe" (ngModelChange)="rememberMeChange.emit($event)"> {{ copy('Remember me', 'Se souvenir de moi') }}</label><button type="button" (click)="switchAuth.emit('forgot')">{{ copy('Forgot password?', 'Mot de passe oublié ?') }}</button></div>
+        <div class="field">
+          <div class="password-label">
+            <label for="login-password">{{ copy('Password', 'Mot de passe') }}</label>
+            <button class="recovery-link" type="button" (click)="switchAuth.emit('forgot')">{{ copy('Forgot password?', 'Mot de passe oublié ?') }}</button>
+          </div>
+          <div class="password-field">
+            <input id="login-password" name="loginPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="current-password" required [(ngModel)]="loginForm.password" placeholder="••••••••">
+            <button type="button" (click)="showPasswordChange.emit(!showPassword)" [attr.aria-label]="copy('Show password', 'Afficher le mot de passe')">{{ showPassword ? '×' : '○' }}</button>
+          </div>
+        </div>
+        <div class="form-options"><label><input type="checkbox" name="rememberMe" [ngModel]="rememberMe" (ngModelChange)="rememberMeChange.emit($event)"> {{ copy('Remember me', 'Se souvenir de moi') }}</label></div>
         <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Signing in…', 'Connexion…') : copy('Sign in', 'Se connecter') }} <span>→</span></button>
         @if (demoAccounts.length) {
           <div class="demo-login"><small>{{ copy('LOCAL DEMONSTRATION', 'DÉMONSTRATION LOCALE') }}</small><div>@for (account of demoAccounts; track account.role) { <button class="button button-outline" type="button" [disabled]="authLoading" (click)="loginAsDemo.emit(account.role)">{{ account.role === 'admin' ? copy('Enter as administrator', 'Entrer comme administrateur') : account.role === 'seller' ? copy('Enter as seller', 'Entrer comme vendeur') : copy('Enter as user', 'Entrer comme utilisateur') }}</button> }</div><p>{{ copy('One-click access is available only in the development environment.', 'L’accès en un clic est disponible uniquement en développement.') }}</p></div>
@@ -28,7 +37,7 @@
         <div class="register-field-grid">
           <label class="field"><span>{{ copy('Full name', 'Nom complet') }}</span><input name="registerName" type="text" autocomplete="name" required [(ngModel)]="registerForm.name" [placeholder]="copy('How should we call you?', 'Comment devons-nous vous appeler ?')"></label>
           <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="registerEmail" type="email" autocomplete="email" required [(ngModel)]="registerForm.email" placeholder="you@email.com"></label>
-          <label class="field"><span>{{ copy('Create a password', 'Créez un mot de passe') }}</span><div class="password-field"><input name="registerPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="12" maxlength="128" [(ngModel)]="registerForm.password" placeholder="••••••••••••"><button type="button" (click)="showPasswordChange.emit(!showPassword)" [attr.aria-label]="copy('Show password', 'Afficher le mot de passe')">{{ showPassword ? '×' : '○' }}</button></div></label>
+          <label class="field"><span>{{ copy('Create a password', 'Créez un mot de passe') }}</span><div class="password-field"><input name="registerPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" [(ngModel)]="registerForm.password" placeholder="••••••••"><button type="button" (click)="showPasswordChange.emit(!showPassword)" [attr.aria-label]="copy('Show password', 'Afficher le mot de passe')">{{ showPassword ? '×' : '○' }}</button></div></label>
           <label class="field"><span>{{ copy('Confirm password', 'Confirmez le mot de passe') }}</span><input name="confirmPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required [(ngModel)]="registerForm.confirmPassword" placeholder="••••••••"></label>
           @if (registerForm.role === 'seller') {
             <label class="field"><span>{{ copy('Store name', 'Nom de la boutique') }}</span><input name="storeName" required maxlength="120" [(ngModel)]="registerForm.storeName"></label>
@@ -40,26 +49,45 @@
         <p class="password-hint">{{ copy('At least 8 characters.', 'Au moins 8 caractères.') }}</p>
         <label class="terms"><input type="checkbox" name="acceptTerms" [(ngModel)]="registerForm.acceptTerms"> <span>{{ copy('I agree to the', 'J’accepte les') }} <a href="/terms">{{ copy('Terms of Use', 'Conditions d’utilisation') }}</a> {{ copy('and', 'et la') }} <a href="/privacy">{{ copy('Privacy Policy', 'Politique de confidentialité') }}</a>.</span></label>
         <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Creating account…', 'Création…') : copy('Create my account', 'Créer mon compte') }} <span>→</span></button>
+        <p class="auth-switch-copy">{{ copy('Already have an account?', 'Déjà un compte ?') }} <button type="button" (click)="switchAuth.emit('forgot')">{{ copy('Forgot password?', 'Mot de passe oublié ?') }}</button></p>
       </form>
     } @else if (authMode === 'forgot') {
       <form class="auth-form forgot-form" (ngSubmit)="submitForgotPassword.emit()">
         <button class="auth-back inline" type="button" (click)="switchAuth.emit('login')">← {{ copy('Back to sign in', 'Retour à la connexion') }}</button>
-        <div class="form-heading"><span class="round-icon">✦</span><p class="eyebrow">{{ copy('RECOVER YOUR ACCESS', 'RÉCUPÉREZ VOTRE ACCÈS') }}</p><h1>{{ copy('A small reset,', 'Une petite réinitialisation,') }}<br><em>{{ copy('then keep growing.', 'puis continuez à grandir.') }}</em></h1><p>{{ copy('Enter the email used for your account. We will send secure recovery instructions.', 'Saisissez l’e-mail de votre compte. Nous vous enverrons des instructions sécurisées.') }}</p></div>
+        <div class="form-heading">
+          <p class="eyebrow">{{ copy('ACCOUNT RECOVERY', 'RÉCUPÉRATION DU COMPTE') }}</p>
+          <h1>{{ copy('Forgot your', 'Mot de passe') }} <em>{{ copy('password?', 'oublié ?') }}</em></h1>
+          <p>{{ copy('Enter the email address you used to sign up. Your reset link will be valid for 30 minutes.', 'Saisissez l’adresse e-mail utilisée à l’inscription. Le lien de réinitialisation sera valable 30 minutes.') }}</p>
+        </div>
         @if (authError) { <div class="form-notice error" role="alert">{{ authError }}</div> }
         @if (authSuccess) { <div class="form-notice success" role="status">✓ {{ authSuccess }}</div> }
         @if (authActionUrl) { <button class="button button-outline dev-action" type="button" (click)="openAuthAction.emit()">{{ copy('Open local reset link', 'Ouvrir le lien local de réinitialisation') }}</button> }
-        <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="forgotEmail" type="email" autocomplete="email" required [ngModel]="forgotEmail" (ngModelChange)="forgotEmailChange.emit($event)" placeholder="you@email.com"></label>
-        <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Sending…', 'Envoi…') : copy('Send recovery link', 'Envoyer le lien') }} <span>→</span></button>
+        <label class="field">
+          <span>{{ copy('Email address', 'Adresse e-mail') }}</span>
+          <input name="forgotEmail" type="email" autocomplete="email" required maxlength="180" [readOnly]="authLoading"
+            [ngModel]="forgotEmail" (ngModelChange)="forgotEmailChange.emit($event)" placeholder="you@email.com">
+        </label>
+        <button class="button button-green submit-button" type="submit" [disabled]="authLoading">
+          {{ authLoading ? copy('Sending…', 'Envoi…') : authSuccess ? copy('Resend reset link', 'Renvoyer le lien') : copy('Send reset link', 'Envoyer le lien') }} <span>→</span>
+        </button>
       </form>
     } @else if (authMode === 'reset') {
       <form class="auth-form forgot-form" (ngSubmit)="submitResetPassword.emit()">
         <button class="auth-back inline" type="button" (click)="switchAuth.emit('login')">← {{ copy('Back to sign in', 'Retour à la connexion') }}</button>
-        <div class="form-heading"><span class="round-icon">✦</span><p class="eyebrow">{{ copy('NEW PASSWORD', 'NOUVEAU MOT DE PASSE') }}</p><h1>{{ copy('Choose a strong', 'Choisissez un mot de passe') }}<br><em>{{ copy('new beginning.', 'vraiment robuste.') }}</em></h1></div>
-        @if (authError) { <div class="form-notice error" role="alert">{{ authError }}</div> }
-        <label class="field"><span>{{ copy('New password', 'Nouveau mot de passe') }}</span><input name="resetPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="128" [(ngModel)]="resetForm.password"></label>
-        <label class="field"><span>{{ copy('Confirm password', 'Confirmez le mot de passe') }}</span><input name="resetConfirmPassword" type="password" autocomplete="new-password" required [(ngModel)]="resetForm.confirmPassword"></label>
-        <p class="password-hint">{{ copy('At least 8 characters.', 'Au moins 8 caractères.') }}</p>
-        <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Saving…', 'Enregistrement…') : copy('Save new password', 'Enregistrer le mot de passe') }}</button>
+        <div class="form-heading">
+          <p class="eyebrow">{{ copy('ACCOUNT RECOVERY', 'RÉCUPÉRATION DU COMPTE') }}</p>
+          <h1>{{ copy('Reset your', 'Réinitialisez votre') }} <em>{{ copy('password', 'mot de passe') }}</em></h1>
+        </div>
+        @if (hasResetToken) {
+          @if (authError) { <div class="form-notice error" role="alert">{{ authError }}</div> }
+          <label class="field"><span>{{ copy('New password', 'Nouveau mot de passe') }}</span><input name="resetPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" aria-describedby="reset-hint" [(ngModel)]="resetForm.password"></label>
+          <p id="reset-hint" class="password-hint">{{ copy('At least 8 characters.', 'Au moins 8 caractères.') }}</p>
+          <label class="field"><span>{{ copy('Confirm password', 'Confirmez le mot de passe') }}</span><input name="resetConfirmPassword" type="password" autocomplete="new-password" required minlength="8" maxlength="128" [(ngModel)]="resetForm.confirmPassword"></label>
+          <button class="button button-green submit-button" type="submit" [disabled]="authLoading">{{ authLoading ? copy('Saving…', 'Enregistrement…') : copy('Save new password', 'Enregistrer le mot de passe') }}</button>
+        } @else {
+          <div class="form-notice error" role="alert">{{ copy('This reset link is invalid or has expired. Request a new one to continue.', 'Ce lien est invalide ou a expiré. Demandez un nouveau lien pour continuer.') }}</div>
+          <button class="button button-green submit-button" type="button" (click)="switchAuth.emit('forgot')">{{ copy('Request a new link', 'Demander un nouveau lien') }} <span>→</span></button>
+        }
       </form>
     } @else {
       <form class="auth-form forgot-form" (ngSubmit)="submitVerifyEmail.emit()">

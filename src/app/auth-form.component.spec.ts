@@ -27,6 +27,8 @@ describe('AuthFormComponent', () => {
     const submitted = vi.fn();
     const visibility = vi.fn();
     const remember = vi.fn();
+    const switched = vi.fn();
+    component.switchAuth.subscribe(switched);
     component.submitLogin.subscribe(submitted);
     component.showPasswordChange.subscribe(visibility);
     component.rememberMeChange.subscribe(remember);
@@ -37,6 +39,11 @@ describe('AuthFormComponent', () => {
     expect(element.textContent).toContain('Connexion');
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Connexion refusée.');
     expect(element.querySelectorAll('.demo-login button')).toHaveLength(2);
+    const recovery = element.querySelector('.password-label .recovery-link') as HTMLButtonElement;
+    expect(recovery.textContent).toContain('Mot de passe oublié');
+    recovery.click();
+    expect(switched).toHaveBeenCalledWith('forgot');
+    expect(submitted).not.toHaveBeenCalled();
     (element.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     (element.querySelector('.password-field button') as HTMLButtonElement).click();
     const rememberInput = element.querySelector('[name="rememberMe"]') as HTMLInputElement;
@@ -57,6 +64,9 @@ describe('AuthFormComponent', () => {
     component.switchAuth.subscribe(switched);
 
     expect(element.querySelector('[name="storeName"]')).toBeNull();
+    expect(element.querySelector('[name="registerPassword"]')?.getAttribute('minlength')).toBe('8');
+    (element.querySelector('.auth-switch-copy button') as HTMLButtonElement).click();
+    expect(switched).toHaveBeenCalledWith('forgot');
     (element.querySelectorAll('.role-picker button')[1] as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(component.registerForm.role).toBe('seller');
@@ -78,7 +88,7 @@ describe('AuthFormComponent', () => {
     recovery.component.switchAuth.subscribe(recoveryMode);
     recovery.fixture.componentRef.setInput('authActionUrl', '/local-reset');
     recovery.fixture.detectChanges();
-    expect((recovery.fixture.nativeElement as HTMLElement).textContent).toContain('RECOVER YOUR ACCESS');
+    expect((recovery.fixture.nativeElement as HTMLElement).textContent).toContain('30 minutes');
     (recovery.fixture.nativeElement.querySelector('.dev-action') as HTMLButtonElement).click();
     (recovery.fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     (recovery.fixture.nativeElement.querySelector('.auth-back.inline') as HTMLButtonElement).click();
@@ -87,9 +97,17 @@ describe('AuthFormComponent', () => {
     recovery.fixture.destroy();
 
     const reset = create('reset');
+    const requestNew = vi.fn();
+    reset.component.switchAuth.subscribe(requestNew);
+    expect(reset.fixture.nativeElement.querySelector('input')).toBeNull();
+    (reset.fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement).click();
+    expect(requestNew).toHaveBeenCalledWith('forgot');
+    reset.fixture.componentRef.setInput('hasResetToken', true);
+    reset.fixture.detectChanges();
     const resetSubmit = vi.fn();
     reset.component.submitResetPassword.subscribe(resetSubmit);
     expect((reset.fixture.nativeElement as HTMLElement).querySelectorAll('input[type="password"]')).toHaveLength(2);
+    expect(reset.fixture.nativeElement.querySelector('[name="resetPassword"]').minLength).toBe(8);
     (reset.fixture.nativeElement.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(resetSubmit).toHaveBeenCalledOnce();
     reset.fixture.destroy();

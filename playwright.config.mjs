@@ -7,7 +7,7 @@ const projects = [
   },
   {
     name: 'webkit-storefront',
-    testMatch: '**/storefront.spec.mjs',
+    testMatch: ['**/storefront.spec.mjs', '**/password-recovery.spec.mjs'],
     use: { ...devices['Desktop Safari'], browserName: 'webkit' },
   },
 ];
@@ -17,7 +17,7 @@ const projects = [
 if (process.env.CI || process.env.RUN_FIREFOX_E2E === 'true') {
   projects.push({
     name: 'firefox-storefront',
-    testMatch: '**/storefront.spec.mjs',
+    testMatch: ['**/storefront.spec.mjs', '**/password-recovery.spec.mjs'],
     use: { ...devices['Desktop Firefox'], browserName: 'firefox' },
   });
 }
