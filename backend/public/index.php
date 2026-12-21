@@ -112,6 +112,7 @@ try {
         'user' => $auth->currentUser(),
         'csrfToken' => Csrf::token(),
         'registrationEmail' => SessionManager::registrationEmail(),
+        'resendAfter' => SessionManager::registrationResendAfter(),
     ]);
     $router->add('GET', '/api/auth/demo-accounts', static fn (): array => $auth->demoAccounts());
     $router->add('POST', '/api/auth/login', static function () use ($auth): array {
@@ -127,13 +128,19 @@ try {
         return ['message' => 'Sessão encerrada.', 'csrfToken' => Csrf::token()];
     });
     $router->add('POST', '/api/auth/register', static function () use ($auth): array {
-        $input = Request::json();
-        $result = $auth->register($input);
-        // Remember the submitted address for all accepted responses, including duplicates.
-        SessionManager::rememberRegistration(Validation::email($input));
+        $result = $auth->register(Request::json());
         return [
             'message' => 'Se os dados puderem ser cadastrados, enviaremos a confirmação para o e-mail informado.',
             'developmentVerificationUrl' => $result['developmentVerificationUrl'] ?? null,
+            'resendAfter' => SessionManager::registrationResendAfter(),
+            '_status' => 202,
+        ];
+    });
+    $router->add('POST', '/api/auth/resend-verification', static function () use ($auth): array {
+        $auth->resendVerification(Request::json());
+        return [
+            'message' => 'Se a conta estiver pendente e os dados conferirem, enviaremos outro código.',
+            'resendAfter' => SessionManager::registrationResendAfter(),
             '_status' => 202,
         ];
     });

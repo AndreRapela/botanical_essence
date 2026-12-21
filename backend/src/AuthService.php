@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 final class AuthService
 {
+    private const RESEND_INTERVAL = 30;
     private const DUMMY_PASSWORD_HASH = '$argon2id$v=19$m=65536,t=4,p=1$MzFHaWVzZkVxMHgyMXloRg$bnzpc8kGAAI26FF/+YyuGVcJ2sVQGibvQaz4ot2oppg';
 
     public function __construct(
@@ -77,6 +78,11 @@ final class AuthService
         $passwordMatches = password_verify($password, (string) ($user['password_hash'] ?? self::DUMMY_PASSWORD_HASH));
         if (!$user || !$passwordMatches) {
             throw new HttpException('E-mail ou senha inválidos.', 401);
+        }
+        if ($user['status'] === 'pending') {
+            $wait = $this->verificationWait((int) $user['id']);
+            SessionManager::rememberRegistration($email, $wait, (int) $user['id'], (int) $user['authVersion']);
+            throw new HttpException('Confirme seu e-mail antes de entrar.', 403, ['retryAfter' => $wait], 'email_confirmation_required');
         }
         if ($user['status'] !== 'active' || $user['emailVerifiedAt'] === null) {
             throw new HttpException('Confirme seu e-mail antes de entrar.', 403);
@@ -165,7 +171,7 @@ final class AuthService
         // Calculated before the lookup so existing and new accounts have a comparable password-processing cost.
         $passwordHash = $this->hashPassword($password);
 
-        $existing = $this->pdo->prepare('SELECT id, name, password_hash, status FROM users WHERE email = :email LIMIT 1');
+        $existing = $this->pdo->prepare('SELECT id, password_hash, status, auth_version FROM users WHERE email = :email LIMIT 1');
         $existing->execute([':email' => $email]);
         $existingUser = $existing->fetch();
         if ($existingUser) {
@@ -173,12 +179,12 @@ final class AuthService
             // A pending account can be an established account awaiting an admin email change.
             $canResend = $existingUser['status'] === 'pending'
                 && password_verify($password, (string) $existingUser['password_hash']);
-            return [
-                'created' => false,
-                'developmentVerificationUrl' => $canResend
-                    ? $this->issueVerification((int) $existingUser['id'], $email, (string) $existingUser['password_hash'])
-                    : null,
-            ];
+            if ($canResend) {
+                $this->issueVerification((int) $existingUser['id'], $email, (int) $existingUser['auth_version'], $existingUser['password_hash']);
+            }
+            SessionManager::rememberRegistration($email, self::RESEND_INTERVAL,
+                $canResend ? (int) $existingUser['id'] : null, $canResend ? (int) $existingUser['auth_version'] : null);
+            return ['created' => false, 'developmentVerificationUrl' => null];
         }
 
         $this->pdo->beginTransaction();
@@ -214,6 +220,7 @@ final class AuthService
                 $this->pdo->rollBack();
             }
             if ((string) $exception->getCode() === '23000') {
+                SessionManager::rememberRegistration($email, self::RESEND_INTERVAL);
                 return ['created' => false, 'developmentVerificationUrl' => null];
             }
             throw $exception;
@@ -224,23 +231,62 @@ final class AuthService
             throw $exception;
         }
 
-        return [
-            'created' => true,
-            'developmentVerificationUrl' => $this->issueVerification($userId, $email, $passwordHash),
-        ];
+        $this->issueVerification($userId, $email, 1, $passwordHash);
+        SessionManager::rememberRegistration($email, self::RESEND_INTERVAL, $userId, 1);
+        return ['created' => true, 'developmentVerificationUrl' => null];
     }
 
-    private function issueVerification(int $userId, string $email, string $expectedPasswordHash): ?string
+    public function resendVerification(array $input): void
+    {
+        Validation::allowedFields($input, ['email']);
+        $email = Validation::email($input);
+        $registration = SessionManager::registrationForResend($email);
+        $wait = SessionManager::registrationResendAfter();
+        if ($wait > 0) $this->rejectEarlyResend($wait);
+        $this->limiter->assertAllowed('verification-resend-ip', Request::ip(), 20, 3600);
+        $this->limiter->assertAllowed('register-email', $email, 8, 86_400);
+        if ($registration['userId'] !== null && $registration['authVersion'] !== null) {
+            $this->issueVerification($registration['userId'], $email, $registration['authVersion']);
+        }
+        SessionManager::delayRegistrationResend(self::RESEND_INTERVAL);
+    }
+
+    private function verificationWait(int $userId): int
+    {
+        $query = $this->pdo->prepare(
+            'SELECT TIMESTAMPDIFF(SECOND, MAX(created_at), CURRENT_TIMESTAMP) FROM email_verification_tokens
+             WHERE user_id = :id AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP'
+        );
+        $query->execute([':id' => $userId]);
+        $elapsed = $query->fetchColumn();
+        return $elapsed === null ? 0 : max(0, self::RESEND_INTERVAL - (int) $elapsed);
+    }
+
+    private function rejectEarlyResend(int $wait): never
+    {
+        SessionManager::delayRegistrationResend($wait);
+        throw new HttpException('Aguarde antes de pedir outro código.', 429, ['retryAfter' => $wait], 'verification_cooldown');
+    }
+
+    private function issueVerification(int $userId, string $email, int $authVersion, ?string $expectedPasswordHash = null): void
     {
         $this->pdo->beginTransaction();
         try {
-            $userLock = $this->pdo->prepare('SELECT name, email, status, password_hash FROM users WHERE id = :id LIMIT 1 FOR UPDATE');
+            $userLock = $this->pdo->prepare('SELECT name, email, status, password_hash, auth_version FROM users WHERE id = :id LIMIT 1 FOR UPDATE');
             $userLock->execute([':id' => $userId]);
             $current = $userLock->fetch();
             if (!$current || $current['status'] !== 'pending' || $current['email'] !== $email
-                || !hash_equals((string) $current['password_hash'], $expectedPasswordHash)) {
+                || (int) $current['auth_version'] !== $authVersion
+                || ($expectedPasswordHash !== null && !hash_equals((string) $current['password_hash'], $expectedPasswordHash))) {
                 $this->pdo->commit();
-                return null;
+                return;
+            }
+            // Serialize requests from different sessions. Duplicate signup keeps its generic response.
+            $wait = $this->verificationWait($userId);
+            if ($wait > 0) {
+                $this->pdo->commit();
+                if ($expectedPasswordHash === null) $this->rejectEarlyResend($wait);
+                return;
             }
             $name = (string) $current['name'];
             $this->pdo->prepare(
@@ -294,8 +340,6 @@ final class AuthService
                 'verification_email_delivery_failed'
             );
         }
-
-        return null;
     }
 
     public function verifyEmail(array $input): void

@@ -247,9 +247,31 @@ final class SessionManager
         self::rotatePeriodically();
     }
 
-    public static function rememberRegistration(string $email): void
+    public static function rememberRegistration(string $email, int $retryAfter = 0, ?int $userId = null, ?int $authVersion = null): void
     {
-        $_SESSION['registration'] = ['email' => $email, 'expires' => time() + 86400];
+        // The displayed address alone is never proof of the registration password.
+        $_SESSION['registration'] = [
+            'email' => $email, 'expires' => time() + 86400, 'resendAt' => time() + $retryAfter,
+            'userId' => $userId, 'authVersion' => $authVersion,
+        ];
+    }
+
+    public static function registrationResendAfter(): int
+    {
+        return self::registrationEmail() === null ? 0 : max(0, ($_SESSION['registration']['resendAt'] ?? 0) - time());
+    }
+
+    public static function registrationForResend(string $email): array
+    {
+        if (self::registrationEmail() !== $email || !isset($_SESSION['registration']['resendAt'])) {
+            throw new HttpException('Entre para solicitar um novo código.', 403, [], 'registration_session_required');
+        }
+        return $_SESSION['registration'];
+    }
+
+    public static function delayRegistrationResend(int $seconds): void
+    {
+        $_SESSION['registration']['resendAt'] = time() + $seconds;
     }
 
     public static function registrationEmail(): ?string

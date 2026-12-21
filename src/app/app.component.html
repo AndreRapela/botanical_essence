@@ -447,6 +447,8 @@
             [resetForm]="resetForm"
             [(linkPassword)]="linkPassword"
             [emailPrefilled]="verificationEmailPrefilled"
+            [resendAvailableAt]="auth.resendAvailableAt()"
+            [resending]="resending"
             [(verificationEmail)]="verificationEmail"
             [(verificationCode)]="verificationCode"
             (navigateHome)="navigatePage('home')"
@@ -457,6 +459,7 @@
             (submitForgotPassword)="submitForgotPassword()"
             (submitResetPassword)="submitResetPassword()"
             (submitVerifyEmail)="submitVerifyEmail()"
+            (resendVerification)="resendVerification()"
             (openAuthAction)="openAuthAction()"
           ></app-auth-form>
         }

@@ -192,6 +192,45 @@ describe('StorefrontComponent', () => {
     fixture.destroy();
   });
 
+  it('returns a pending login to confirmation without caching the password', () => {
+    const { fixture, http, router } = bootStorefront('account');
+    const component = fixture.componentInstance;
+    component.loginForm = { email: 'Ana@example.test', password: 'Abc1234!' };
+    component.submitLogin();
+    http.expectOne('/api/auth/login').flush({ code: 'email_confirmation_required', details: { retryAfter: 13 } },
+      { status: 403, statusText: 'Pending' });
+    expect(component.loginForm.password).toBe('');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/verify-email');
+    component.auth.initialize().subscribe(session => expect(session.registrationEmail).toBe('ana@example.test'));
+    expect(component.auth.resendAvailableAt()).toBeGreaterThan(Date.now() + 11_000);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('sends one request at a time, recovers from delivery errors and respects the server countdown', () => {
+    const { fixture, http } = bootStorefront('account', {}, 'verify');
+    const component = fixture.componentInstance;
+    const url = '/api/auth/resend-verification';
+    component.verificationEmail = 'ana@example.test';
+    component.resendVerification();
+    component.resendVerification();
+    const first = http.expectOne(url);
+    expect(first.request.body).toEqual({ email: component.verificationEmail });
+    expect(first.request.headers.has('X-CSRF-Token')).toBe(true);
+    first.flush({}, { status: 503, statusText: 'Mail unavailable' });
+    expect(component.authError).toContain('could not send');
+    expect(component.authLoading).toBe(false);
+    component.resendVerification();
+    http.expectOne(url).flush({ code: 'verification_cooldown', details: { retryAfter: 9 } },
+      { status: 429, statusText: 'Too soon' });
+    expect(component.authError).toBe('');
+    expect(component.auth.resendAvailableAt()).toBeGreaterThan(Date.now() + 7_000);
+    component.resendVerification();
+    http.expectNone(url);
+    http.verify();
+    fixture.destroy();
+  });
+
   it('handles incomplete and rejected codes before confirming with just the address and code', () => {
     const { fixture, http, router } = bootStorefront('account', {}, 'verify');
     const component = fixture.componentInstance;

@@ -12,7 +12,7 @@ import type { AccountProfile, AuthMode, DemoAccount, Page } from './storefront.m
 
 /** The auth/account workflows depend on this explicit shell contract, not on the component class. */
 export interface AuthActionsContext {
-  auth: Pick<AuthService, 'login' | 'demoLogin' | 'register' | 'forgotPassword' | 'resetPassword' | 'markSignedOut' | 'verifyEmail' | 'logout' | 'replaceUser' | 'sessionVersion' | 'sessionChanged$'>;
+  auth: Pick<AuthService, 'login' | 'demoLogin' | 'register' | 'forgotPassword' | 'resetPassword' | 'markSignedOut' | 'verifyEmail' | 'resendVerification' | 'resendAvailableAt' | 'logout' | 'replaceUser' | 'sessionVersion' | 'sessionChanged$'>;
   commerce: Pick<CommerceService, 'updateProfile'>;
   store: Pick<StoreService, 'toggleFavorite'>;
   cdr: Pick<ChangeDetectorRef, 'markForCheck'>;
@@ -21,6 +21,7 @@ export interface AuthActionsContext {
   document: Pick<Document, 'getElementById'>;
   currentPage: Page;
   authLoading: boolean;
+  resending: boolean;
   authError: string;
   authSuccess: string;
   authActionUrl: string;
@@ -97,6 +98,12 @@ export function submitLogin(this: AuthActionsContext): void {
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
+        if (error.error?.code === 'email_confirmation_required') {
+          this.loginForm.password = '';
+          this.showPassword = false;
+          void this.router.navigateByUrl('/verify-email');
+          return;
+        }
         this.authError = this.apiError(error, this.copy('We could not sign you in. Please try again.', 'Connexion impossible. Veuillez réessayer.'));
       }
     });
@@ -276,6 +283,31 @@ export function submitResetPassword(this: AuthActionsContext): void {
         this.authError = error.status === 429
           ? this.copy('Too many attempts. Please try again later.', 'Trop de tentatives. Réessayez plus tard.')
           : this.copy('We could not reset the password. Please try again.', 'Impossible de modifier le mot de passe. Réessayez.');
+      }
+    });
+  }
+
+export function resendVerification(this: AuthActionsContext): void {
+    if (this.authLoading || !this.verificationEmail || this.auth.resendAvailableAt() > Date.now()) return;
+    this.authError = this.authSuccess = '';
+    this.authLoading = this.resending = true;
+    this.auth.resendVerification(this.verificationEmail).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.authLoading = this.resending = false;
+      this.cdr.markForCheck();
+    })).subscribe({
+      next: () => {
+        this.authSuccess = this.copy(
+          'If your account is pending and the details match, check your inbox and spam folder for a new code.',
+          'Si votre compte est en attente et que les informations correspondent, consultez votre boîte de réception et vos indésirables pour trouver le nouveau code.'
+        );
+      },
+      error: (error: HttpErrorResponse) => {
+        if (error.error?.code === 'verification_cooldown') return;
+        this.authError = error.status === 403
+          ? this.copy('Sign in to request another code.', 'Connectez-vous pour demander un autre code.')
+          : error.status === 429
+            ? this.copy('Too many requests. Try again later.', 'Trop de demandes. Réessayez plus tard.')
+            : this.copy('We could not send a new code. Try again.', 'Impossible d’envoyer un nouveau code. Réessayez.');
       }
     });
   }

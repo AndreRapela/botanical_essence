@@ -210,6 +210,50 @@ return [
         assertSameValue(1, count($mailer->messages));
         assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
     },
+    'verification resend respects the session, account cooldown and pending status' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if (!$pdo) return;
+        $previous = $_SESSION ?? [];
+        try {
+            $_SESSION = [];
+            $mailer = new RegistrationTestMailer();
+            $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+            $input = ['email' => 'ana@example.test'];
+            $signup = $input + ['name' => 'Ana Silva', 'password' => 'Abc1234!', 'role' => 'customer', 'acceptTerms' => true];
+            assertHttpException(static fn () => $service->resendVerification($input), 403);
+            $service->register($signup);
+            assertTrueValue(SessionManager::registrationResendAfter() > 0);
+            assertHttpException(static fn () => $service->resendVerification(['email' => 'other@example.test']), 403);
+            assertHttpException(static fn () => $service->resendVerification($input), 429);
+            $original = $_SESSION;
+            $_SESSION = [];
+            $service->register($signup);
+            assertSameValue(1, count($mailer->messages));
+            SessionManager::delayRegistrationResend(0);
+            assertHttpException(static fn () => $service->resendVerification($input), 429);
+            assertTrueValue(SessionManager::registrationResendAfter() > 0);
+
+            $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 30 SECOND');
+            $service->register([...$signup, 'password' => 'Wrong123!']);
+            SessionManager::delayRegistrationResend(0);
+            $service->resendVerification($input);
+            assertSameValue(1, count($mailer->messages));
+            $_SESSION = $original;
+            SessionManager::delayRegistrationResend(0);
+            $service->resendVerification($input);
+            assertSameValue(2, count($mailer->messages));
+            assertHttpException(static fn () => $service->resendVerification($input), 429);
+            assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[1]['text'], $matches));
+            $service->verifyEmail($input + ['code' => $matches[1]]);
+            SessionManager::delayRegistrationResend(0);
+            $service->resendVerification($input);
+            $service->register($signup);
+            assertSameValue(2, count($mailer->messages));
+            assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+        } finally {
+            $_SESSION = $previous;
+        }
+    },
     'public duplicate registration preserves pending established accounts, stores and tokens' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;
@@ -242,6 +286,7 @@ return [
         assertSameValue([], $mailer->messages);
 
         // Even the existing password only permits a resend, never role/profile replacement.
+        $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 30 SECOND');
         $service->register(['name' => 'Changed Name', 'email' => 'seller@example.test', 'password' => $password, 'role' => 'customer', 'acceptTerms' => true]);
         assertSameValue($before, $pdo->query('SELECT * FROM users ORDER BY id')->fetchAll());
         assertSameValue($store, $pdo->query('SELECT * FROM sellers')->fetchAll());

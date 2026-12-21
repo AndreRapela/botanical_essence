@@ -1,5 +1,5 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, OnDestroy, Output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { passwordRequirements } from './core/password-policy';
@@ -36,7 +36,7 @@ export interface ResetPasswordFormState {
   styleUrl: './auth-form.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class AuthFormComponent {
+export class AuthFormComponent implements OnDestroy {
   @Input({ required: true }) language!: Language;
   @Input({ required: true }) authMode!: AuthMode;
   @Input({ required: true }) authLoading = false;
@@ -55,6 +55,16 @@ export class AuthFormComponent {
   @Input() emailPrefilled = false;
   @Input() verificationEmail = '';
   @Input() verificationCode = '';
+  @Input() resending = false;
+  @Input() set resendAvailableAt(deadline: number) {
+    clearTimeout(this.countdown);
+    const update = () => {
+      const remaining = deadline - Date.now();
+      this.resendSeconds.set(Math.max(0, Math.ceil(remaining / 1000)));
+      if (remaining > 0) this.countdown = setTimeout(update, Math.min(remaining, 1000));
+    };
+    update();
+  }
 
   @Output() readonly navigateHome = new EventEmitter<void>();
   @Output() readonly switchAuth = new EventEmitter<AuthMode>();
@@ -64,6 +74,7 @@ export class AuthFormComponent {
   @Output() readonly submitForgotPassword = new EventEmitter<void>();
   @Output() readonly submitResetPassword = new EventEmitter<void>();
   @Output() readonly submitVerifyEmail = new EventEmitter<void>();
+  @Output() readonly resendVerification = new EventEmitter<void>();
   @Output() readonly openAuthAction = new EventEmitter<void>();
   @Output() readonly showPasswordChange = new EventEmitter<boolean>();
   @Output() readonly rememberMeChange = new EventEmitter<boolean>();
@@ -73,7 +84,13 @@ export class AuthFormComponent {
   @Output() readonly verificationCodeChange = new EventEmitter<string>();
 
   readonly passwordRequirements = passwordRequirements;
+  readonly resendSeconds = signal(0);
+  private countdown?: ReturnType<typeof setTimeout>;
   editingEmail = false;
+
+  ngOnDestroy(): void {
+    clearTimeout(this.countdown);
+  }
 
   changeVerificationEmail(): void {
     this.editingEmail = true;

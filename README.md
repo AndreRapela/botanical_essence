@@ -130,7 +130,9 @@ Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exa
 
 No cadastro e na redefinição de senha, use de 8 a 128 caracteres, incluindo letra maiúscula, letra minúscula, número e símbolo. A regra é aplicada ao criar uma senha. Contas existentes continuam acessíveis com a senha atual.
 
-O cadastro envia um código aleatório de oito dígitos por e-mail. A tela de confirmação mostra o endereço informado e pede apenas o código. A sessão guarda o endereço por até 24 horas para permitir recarregar a página. Em outro navegador, informe o e-mail e o código. O código expira em 24 horas e só pode ser usado uma vez. Para solicitar outro, repita o cadastro com o mesmo e-mail e senha. Links de alteração de e-mail emitidos pela administração continuam exigindo a senha atual.
+O cadastro envia um código aleatório de oito dígitos por e-mail. A tela de confirmação mostra o endereço informado e pede apenas o código. A sessão guarda o endereço por até 24 horas para permitir recarregar a página. O código expira em 24 horas e só pode ser usado uma vez.
+
+Após 30 segundos, use **Resend code** para pedir outro código. O servidor também aplica esse intervalo entre envios para a mesma conta. Em outro navegador, informe o e-mail e o código ou entre com a senha da conta pendente para acessar a opção de reenvio. Repetir o cadastro de uma conta pendente só permite novo envio com a senha correta. Contas já confirmadas não recebem outro código. Links de alteração de e-mail emitidos pela administração continuam exigindo a senha atual.
 
 Em [Entrar](http://localhost:4300/login) ou no cadastro, selecione **Forgot password?** e informe o e-mail de uma conta ativa e confirmada. A resposta é a mesma para endereços cadastrados e desconhecidos. O link enviado por e-mail vale por 30 minutos e carrega o token no fragmento da URL. Ao salvar a nova senha, o sistema invalida os outros links de recuperação e as sessões anteriores da conta. Para enviar e-mails reais, configure SMTP e `MAIL_FROM` no ambiente privado.
 

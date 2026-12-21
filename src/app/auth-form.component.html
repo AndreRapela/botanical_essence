@@ -144,8 +144,32 @@
           <p id="code-hint" class="password-hint">{{ copy('The code is valid for 24 hours.', 'Le code est valable 24 heures.') }}</p>
         }
         <button class="button button-green submit-button" type="submit" [disabled]="authLoading">
-          {{ authLoading ? copy('Confirming…', 'Confirmation…') : copy('Confirm my email', 'Confirmer mon e-mail') }} <span>→</span>
+          {{ authLoading && !resending ? copy('Confirming…', 'Confirmation…') : copy('Confirm my email', 'Confirmer mon e-mail') }} <span>→</span>
         </button>
+        @if (!hasResetToken) {
+          @if (emailPrefilled && !editingEmail) {
+            <p class="auth-switch-copy resend-row">
+              {{ copy('Didn’t get the email?', 'E-mail non reçu ?') }}
+              <button type="button" class="resend-code" [disabled]="authLoading || resendSeconds() > 0" (click)="resendVerification.emit()">
+                @if (resending) {
+                  {{ copy('Sending…', 'Envoi…') }}
+                } @else if (resendSeconds()) {
+                  {{ copy('Resend code in', 'Renvoyer le code dans') }} {{ resendSeconds() }}s
+                } @else {
+                  {{ copy('Resend code', 'Renvoyer le code') }}
+                }
+              </button>
+            </p>
+            @if (authSuccess) { <div class="form-notice success" role="status">{{ authSuccess }}</div> }
+            <p class="auth-switch-copy">{{ copy('Already confirmed?', 'E-mail déjà confirmé ?') }}
+              <button type="button" [disabled]="authLoading" (click)="switchAuth.emit('login')">{{ copy('Sign in', 'Se connecter') }}</button>
+            </p>
+          } @else {
+            <p class="auth-switch-copy">
+              <button type="button" [disabled]="authLoading" (click)="switchAuth.emit('login')">{{ copy('Sign in to request another code', 'Connectez-vous pour demander un autre code') }}</button>
+            </p>
+          }
+        }
       </form>
     }
   </div>

@@ -161,6 +161,36 @@ describe('AuthFormComponent', () => {
     fixture.destroy();
   });
 
+  it('keeps confirmation available while counting down to a separate resend action', () => {
+    vi.useFakeTimers();
+    const { fixture, component } = create('verify', 'fr');
+    try {
+      const requested = vi.fn();
+      const submitted = vi.fn();
+      component.resendVerification.subscribe(requested);
+      component.submitVerifyEmail.subscribe(submitted);
+      fixture.componentRef.setInput('emailPrefilled', true);
+      fixture.componentRef.setInput('resendAvailableAt', Date.now() + 30_000);
+      fixture.detectChanges();
+      const resend: HTMLButtonElement = fixture.nativeElement.querySelector('.resend-code');
+      expect(resend.textContent).toContain('Renvoyer le code dans 30s');
+      expect(fixture.nativeElement.querySelector('.submit-button').disabled).toBe(false);
+      vi.advanceTimersByTime(29_000);
+      fixture.detectChanges();
+      expect(resend.textContent).toContain('1s');
+      resend.click();
+      expect(requested).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1_000);
+      fixture.detectChanges();
+      resend.click();
+      expect(requested).toHaveBeenCalledOnce();
+      expect(submitted).not.toHaveBeenCalled();
+    } finally {
+      fixture.destroy();
+      vi.useRealTimers();
+    }
+  });
+
   it('accepts email and code on direct entry and keeps administrative links separate', () => {
     const { fixture } = create('verify', 'fr');
     const element: HTMLElement = fixture.nativeElement;
@@ -170,6 +200,7 @@ describe('AuthFormComponent', () => {
     fixture.componentRef.setInput('hasResetToken', true);
     fixture.detectChanges();
     expect(element.querySelector('[name="linkPassword"]')).not.toBeNull();
+    expect(element.querySelector('.resend-code')).toBeNull();
     expect(element.querySelector('[name="verificationCode"]')).toBeNull();
     fixture.destroy();
   });

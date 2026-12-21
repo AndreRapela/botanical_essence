@@ -69,6 +69,10 @@
 .demo-login p { color: #525a4f; font-size: 10px; margin: 10px 0 0; }
 .password-hint { color: #4f584b; font-size: 13px; line-height: 1.5; margin: -4px 0 16px; }
 .verification-form .form-heading { margin-bottom: 20px; }
+.resend-row { align-items: center; display: flex; flex-wrap: wrap; gap: 0 6px; justify-content: center; }
+.resend-row .resend-code { font-variant-numeric: tabular-nums; }
+.resend-row .resend-code:disabled { color: #626b59; cursor: default; text-decoration: none; }
+.resend-row + .auth-switch-copy { margin-top: 0; }
 .verification-recipient { color: #525a4f; font-size: 15px; line-height: 1.6; }
 .verification-recipient strong { color: var(--green-900); display: block; overflow-wrap: anywhere; }
 .verification-form input[name="verificationCode"] { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .28em; text-align: center; }

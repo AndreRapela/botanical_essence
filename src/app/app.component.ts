@@ -113,6 +113,7 @@ import {
   submitForgotPassword as submitForgotPasswordAction,
   submitResetPassword as submitResetPasswordAction,
   submitVerifyEmail as submitVerifyEmailAction,
+  resendVerification as resendVerificationAction,
   openAuthAction as openAuthActionAction,
   logout as logoutAction
 } from "./auth.actions";
@@ -245,6 +246,7 @@ export class StorefrontComponent {
   toast = '';
   showPassword = false;
   authLoading = false;
+  resending = false;
   authError = '';
   authSuccess = '';
   authActionUrl = '';
@@ -915,6 +917,7 @@ export class StorefrontComponent {
     this.reviewError = '';
     this.reviewSuccess = '';
     this.authLoading = false;
+    this.resending = false;
     this.authError = '';
     this.authSuccess = '';
     this.authActionUrl = '';
@@ -978,6 +981,7 @@ export class StorefrontComponent {
   submitResetPassword(): void { return submitResetPasswordAction.call(this); }
 
   submitVerifyEmail(): void { return submitVerifyEmailAction.call(this); }
+  resendVerification(): void { return resendVerificationAction.call(this); }
 
   openAuthAction(): void { return openAuthActionAction.call(this); }
 

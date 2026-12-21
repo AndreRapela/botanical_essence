@@ -8,6 +8,7 @@ interface SessionResponse {
   user: AuthUser | null;
   csrfToken: string;
   registrationEmail?: string | null;
+  resendAfter?: number;
 }
 
 interface LoginResponse {
@@ -18,6 +19,7 @@ interface LoginResponse {
 
 interface ActionResponse {
   message: string;
+  resendAfter?: number;
   developmentResetUrl?: string | null;
 }
 
@@ -28,6 +30,7 @@ const AUTH_SESSION_CHANNEL_MESSAGE = 'session-changed';
 export class AuthService implements OnDestroy {
   readonly user = signal<AuthUser | null>(null);
   readonly ready = signal(false);
+  readonly resendAvailableAt = signal(0);
   private readonly sessionChangesSubject = new Subject<number>();
   private readonly sessionFetchCancelled = new Subject<void>();
   readonly sessionChanged$ = this.sessionChangesSubject.asObservable();
@@ -74,7 +77,7 @@ export class AuthService implements OnDestroy {
         next: (session) => {
           if (requestRevision !== this.sessionFetchRevision) return;
           this.publishSessionUser(session.user, broadcastIdentityChange);
-          this.registrationEmail = session.registrationEmail ?? null;
+          this.rememberRegistration(session.registrationEmail ?? null, session.resendAfter);
           this.csrfToken = session.csrfToken;
           this.ready.set(true);
         },
@@ -92,7 +95,13 @@ export class AuthService implements OnDestroy {
   }
 
   login(input: { email: string; password: string; rememberMe: boolean }): Observable<LoginResponse> {
-    return this.mutateSession<LoginResponse>('/api/auth/login', input, (response) => response.user);
+    return this.mutateSession<LoginResponse>('/api/auth/login', input, (response) => response.user).pipe(
+      tap({ error: (error: HttpErrorResponse) => {
+        if (error.error?.code === 'email_confirmation_required') {
+          this.rememberRegistration(input.email, error.error.details?.retryAfter);
+        }
+      } })
+    );
   }
 
   demoAccounts(): Observable<{ enabled: boolean; accounts: DemoAccount[] }> {
@@ -112,10 +121,28 @@ export class AuthService implements OnDestroy {
   }
 
   register(input: Record<string, unknown> & { email: string }): Observable<ActionResponse> {
-    const email = input.email.trim().toLowerCase();
+    const email = input.email;
     return this.postWithCsrf<ActionResponse>('/api/auth/register', input).pipe(
-      tap(() => { this.registrationEmail = email; })
+      tap(response => this.rememberRegistration(email, response.resendAfter))
     );
+  }
+
+  resendVerification(email: string): Observable<ActionResponse> {
+    return this.postWithCsrf<ActionResponse>('/api/auth/resend-verification', { email }).pipe(
+      tap({
+        next: response => this.rememberRegistration(email, response.resendAfter),
+        error: (error: HttpErrorResponse) => {
+          if (error.error?.code === 'verification_cooldown') {
+            this.rememberRegistration(email, error.error.details?.retryAfter);
+          }
+        }
+      })
+    );
+  }
+
+  private rememberRegistration(email: string | null, seconds = 0): void {
+    this.registrationEmail = email?.trim().toLowerCase() ?? null;
+    this.resendAvailableAt.set(email && seconds > 0 ? Date.now() + seconds * 1000 : 0);
   }
 
   forgotPassword(email: string): Observable<ActionResponse> {
@@ -128,7 +155,7 @@ export class AuthService implements OnDestroy {
 
   verifyEmail(input: { email: string; code: string } | { token: string; password: string }): Observable<ActionResponse> {
     return this.postWithCsrf<ActionResponse>('/api/auth/verify-email', input).pipe(
-      tap(() => { this.registrationEmail = null; })
+      tap(() => this.rememberRegistration(null))
     );
   }
 
@@ -193,7 +220,7 @@ export class AuthService implements OnDestroy {
     const identityChanged = previousUser?.id !== user?.id || previousUser?.role !== user?.role;
     this.user.set(user);
     if (!identityChanged) return;
-    this.registrationEmail = null;
+    this.rememberRegistration(null);
     this.sessionVersionValue += 1;
     this.sessionChangesSubject.next(this.sessionVersionValue);
     if (broadcast) this.broadcastSessionChange();
@@ -205,7 +232,7 @@ export class AuthService implements OnDestroy {
     this.sessionFetchRevision += 1;
     this.sessionRequest = null;
     this.csrfToken = '';
-    this.registrationEmail = null;
+    this.rememberRegistration(null);
     this.user.set(null);
     this.ready.set(true);
     this.sessionVersionValue += 1;
