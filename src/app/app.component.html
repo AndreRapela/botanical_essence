@@ -603,7 +603,7 @@
 </div>
 @if (menuOpen) {
   <div class="backdrop" (click)="closeLayers()"></div>
-  <aside class="mobile-menu" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-label]="tr('aria.mobileMenu')">
+  <div class="mobile-menu" role="dialog" aria-modal="true" tabindex="-1" [attr.aria-label]="tr('aria.mobileMenu')">
     <div class="drawer-head"><span class="exact-logo" role="img" aria-label="Botanical Essence"></span><button type="button" [attr.aria-label]="tr('aria.closeMenu')" (click)="closeLayers()">×</button></div>
     <div class="drawer-language">
       <span>{{ tr('aria.language') }}</span>
@@ -613,9 +613,16 @@
         }
       </div>
     </div>
-    <nav><button type="button" (click)="navigatePage('home')"><span>01</span>{{ tr('nav.home') }}</button><button type="button" (click)="navigatePage('shop')"><span>02</span>{{ tr('nav.shop') }}</button><button type="button" (click)="navigatePage('marketplace')"><span>03</span>{{ tr('nav.marketplace') }}</button><button type="button" (click)="navigatePage('essence')"><span>04</span>{{ tr('nav.essence') }}</button><button type="button" (click)="navigatePage('favorites')"><span>05</span>{{ tr('quick.favorites') }}</button><button type="button" (click)="navigatePage('account', 'login')"><span>06</span>{{ tr('nav.profile') }}</button></nav>
+    <nav [attr.aria-label]="tr('aria.navigation')">
+      <a routerLink="/" (click)="closeLayers()"><span aria-hidden="true">01</span>{{ tr('nav.home') }}</a>
+      <a routerLink="/shop" (click)="closeLayers()"><span aria-hidden="true">02</span>{{ tr('nav.shop') }}</a>
+      <a routerLink="/marketplace" (click)="closeLayers()"><span aria-hidden="true">03</span>{{ tr('nav.marketplace') }}</a>
+      <a routerLink="/our-essence" (click)="closeLayers()"><span aria-hidden="true">04</span>{{ tr('nav.essence') }}</a>
+      <a routerLink="/favorites" (click)="closeLayers()"><span aria-hidden="true">05</span>{{ tr('quick.favorites') }}</a>
+      <a routerLink="/login" (click)="closeLayers()"><span aria-hidden="true">06</span>{{ tr('nav.profile') }}</a>
+    </nav>
     <div class="drawer-note"><p>{{ tr('menu.note') }}</p><small>{{ tr('menu.country') }}</small></div>
-  </aside>
+  </div>
 }
 
 @if (searchOpen) {

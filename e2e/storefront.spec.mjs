@@ -121,6 +121,37 @@ test('mobile menu, bag and back to shop stay transparent when pressed and after 
   await expectPlainButtons(header.getByRole('button'), 2);
 });
 
+test('mobile drawer keeps links and language choices unboxed at narrow widths', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto('/verify-email');
+  await page.addStyleTag({ content: 'button[type="button"] { appearance: revert; background: revert; border: revert; }' });
+  const open = page.locator('.mobile-header-button').first();
+  const drawer = page.locator('.mobile-menu');
+  const links = drawer.getByRole('link');
+  const languages = drawer.locator('.language-switch');
+  const paths = ['/', '/shop', '/marketplace', '/our-essence', '/favorites', '/login'];
+  await open.click();
+  await expectPlainButtons(links, paths.length);
+  for (const language of ['FR', 'EN']) {
+    const choice = languages.getByRole('button', { name: language });
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await expect(choice).toHaveCSS('background-color', 'rgb(52, 72, 42)');
+    await expect(choice).toHaveCSS('border-width', '0px');
+    await expectPlainButtons(languages.locator('[aria-pressed="false"]'), 1);
+    await expect(links.first()).toHaveAccessibleName(language === 'FR' ? 'Accueil' : 'Home');
+    expect(await drawer.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  }
+  await page.setViewportSize({ width: 430, height: 840 });
+  for (const [index, path] of paths.entries()) {
+    if (index) await open.click();
+    await expect(links.nth(index)).toHaveAttribute('href', path);
+    await links.nth(index).click();
+    await expect(drawer).toBeHidden();
+    await expect(page).toHaveURL(path);
+  }
+});
+
 test('mobile navigation keeps only the current icon active and all four buttons unboxed', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 840 });
   await page.goto('/verify-email');

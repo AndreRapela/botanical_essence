@@ -56,6 +56,26 @@ for (const route of publicPages) {
   });
 }
 
+test('open mobile menu supports keyboard navigation and has no automated accessibility violations', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 810 });
+  await page.goto('/login');
+  const open = page.getByRole('button', { name: 'Open menu' });
+  await open.click();
+  const drawer = page.getByRole('dialog', { name: 'Mobile menu' });
+  await expect(drawer).toBeVisible();
+  const { violations } = await new AxeBuilder({ page }).include('.mobile-menu').withTags(wcagTags).analyze();
+  expect(summarizeViolations(violations)).toEqual([]);
+  const close = drawer.getByRole('button', { name: 'Close menu' });
+  await close.focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(drawer.getByRole('link').last()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toBeHidden();
+  await expect(open).toBeFocused();
+});
+
 const demoWorkspaces = [
   { role: 'customer', name: /enter as user|entrer comme utilisateur/i, path: '/account', landmark: '.account-view' },
   { role: 'seller', name: /enter as seller|entrer comme vendeur/i, path: '/seller', landmark: '.management-heading' },

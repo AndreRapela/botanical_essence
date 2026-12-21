@@ -11,7 +11,7 @@ import {
   inject
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, finalize } from 'rxjs';
 
@@ -200,7 +200,7 @@ import {
 @Component({
   selector: 'app-storefront',
   standalone: true,
-  imports: [CommonModule, FormsModule, AdminContactInboxComponent, AdminAuditLogComponent, AdminDisputesComponent, AdminFinancialOperationsComponent, AdminCatalogManagementComponent, AdminPaymentNotificationsComponent, AdminRefundReconciliationComponent, AuthFormComponent, ProductCardComponent, InformationPagesComponent, CheckoutDetailsFormComponent, CheckoutDeliveryComponent, CheckoutFinalReviewComponent, CheckoutOrderSummaryComponent, CheckoutPendingComponent, AccountOrderHistoryComponent, SellerStudioComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AdminContactInboxComponent, AdminAuditLogComponent, AdminDisputesComponent, AdminFinancialOperationsComponent, AdminCatalogManagementComponent, AdminPaymentNotificationsComponent, AdminRefundReconciliationComponent, AuthFormComponent, ProductCardComponent, InformationPagesComponent, CheckoutDetailsFormComponent, CheckoutDeliveryComponent, CheckoutFinalReviewComponent, CheckoutOrderSummaryComponent, CheckoutPendingComponent, AccountOrderHistoryComponent, SellerStudioComponent],
   templateUrl: './app.component.html',
   styleUrl: './app.component.css',
   changeDetection: ChangeDetectionStrategy.OnPush
