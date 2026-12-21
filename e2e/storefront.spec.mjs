@@ -86,6 +86,28 @@ test('storefront, catalog, product, checkout and policy pages fit mobile widths'
   expect(uncaughtErrors).toEqual([]);
 });
 
+test('mobile navigation keeps only the current icon active and all four buttons unboxed', async ({ page }) => {
+  await page.setViewportSize({ width: 430, height: 840 });
+  await page.goto('/verify-email');
+  const nav = page.locator('.mobile-bottom-nav');
+  const buttons = nav.getByRole('button');
+  await expect(buttons).toHaveCount(4);
+  // Reproduce native controls when the global button reset is unavailable.
+  await page.addStyleTag({ content: 'button { appearance: revert; background: revert; border: revert; }' });
+  await expect(buttons.nth(3)).toHaveClass(/active/);
+  for (const [index, path] of ['/', '/shop', '/marketplace', '/login'].entries()) {
+    await buttons.nth(index).click();
+    await expect(page).toHaveURL(path);
+    await expect(nav.locator('button.active')).toHaveCount(1);
+    await expect(buttons.nth(index)).toHaveClass(/active/);
+    const styles = await buttons.evaluateAll((items) => items.map((button) => {
+      const style = getComputedStyle(button);
+      return [style.backgroundColor, style.borderWidth, style.boxShadow];
+    }));
+    expect(styles).toEqual(Array(4).fill(['rgba(0, 0, 0, 0)', '0px', 'none']));
+  }
+});
+
 test('clicking a catalog photo opens its product page and Buy now opens checkout', async ({ page }) => {
   await page.goto('/shop', { waitUntil: 'domcontentloaded' });
   const firstProduct = page.locator('.catalog-page .product-card').first();

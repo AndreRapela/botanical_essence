@@ -651,7 +651,24 @@ h2 em { color: var(--green-700); font-style: italic; }
   .quantity { width: 128px; }
   .quantity button { height: 44px; width: 44px; }
   .mobile-bottom-nav { align-items: center; background: rgba(250,248,241,.97); border: 1px solid rgba(38,54,31,.12); border-radius: 26px 26px 0 0; bottom: 0; box-shadow: 0 -10px 35px rgba(38,54,31,.12); display: grid; grid-template-columns: repeat(4, 1fr); height: calc(78px + env(safe-area-inset-bottom, 0px)); left: 0; padding: 8px 8px calc(6px + env(safe-area-inset-bottom, 0px)); position: fixed; right: 0; z-index: 70; }
-  .mobile-bottom-nav button { align-items: center; color: #4f584b; display: flex; flex-direction: column; gap: 3px; font-size: 9px; height: 60px; justify-content: center; width: 100%; }
+  .mobile-bottom-nav button {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    align-items: center;
+    color: #4f584b;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 9px;
+    height: 60px;
+    justify-content: center;
+    width: 100%;
+  }
+  .mobile-bottom-nav button:focus-visible { outline: 2px solid var(--green-700); outline-offset: -3px; }
   .mobile-bottom-nav svg { height: 25px; width: 25px; }
   .mobile-bottom-nav .active { color: var(--green-800); font-weight: 600; }
   .mobile-bottom-nav .active svg { fill: var(--green-800); stroke-width: 1.2; }
