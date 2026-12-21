@@ -152,6 +152,25 @@ test('mobile drawer keeps links and language choices unboxed at narrow widths', 
   }
 });
 
+test('mobile menu footer fills the drawer to the bottom on short and tall screens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/create-account');
+  await page.getByRole('button', { name: 'Open menu' }).click();
+  const drawer = page.locator('.mobile-menu');
+  const footer = drawer.locator('.drawer-note');
+  await drawer.getByRole('button', { name: 'FR' }).click();
+  for (const size of [{ width: 320, height: 568 }, { width: 430, height: 932 }]) {
+    await page.setViewportSize(size);
+    await drawer.evaluate((menu) => { menu.scrollTop = menu.scrollHeight; });
+    await expect(footer.locator('small')).toBeInViewport({ ratio: 1 });
+    const bounds = await drawer.boundingBox();
+    const note = await footer.boundingBox();
+    expect(note.x).toBeCloseTo(bounds.x, 0);
+    expect(Math.abs(note.width - await drawer.evaluate((menu) => menu.clientWidth))).toBeLessThan(1);
+    expect(Math.abs(note.y + note.height - bounds.y - bounds.height)).toBeLessThan(1);
+  }
+});
+
 test('mobile navigation keeps only the current icon active and all four buttons unboxed', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 840 });
   await page.goto('/verify-email');
