@@ -8,7 +8,7 @@ final class AuthService
 
     public function __construct(
         private readonly PDO $pdo,
-        private readonly MailTransport $mailer,
+        private readonly HtmlMailTransport $mailer,
         private readonly RateLimiter $limiter,
         private readonly AdminNotificationService $adminNotifications
     ) {
@@ -275,13 +275,8 @@ final class AuthService
 
         try {
             $verificationPage = rtrim(getenv('APP_URL') ?: 'http://localhost:4300', '/') . '/verify-email';
-            $this->mailer->send(
-                $email,
-                'Confirme sua conta Botanical Essence',
-                "Olá, {$name}!\n\nSua conta Botanical Essence foi criada e aguarda confirmação.\n\nSeu código de confirmação é {$code}.\n\n"
-                . "Digite o código na tela de confirmação ou abra {$verificationPage} para continuar. "
-                . "O código vale por 24 horas e só pode ser usado uma vez. Se você não criou esta conta, ignore esta mensagem."
-            );
+            $message = new VerificationEmail($name, $code, $verificationPage);
+            $this->mailer->send($email, VerificationEmail::SUBJECT, $message->text(), $message->html());
         } catch (Throwable $exception) {
             error_log('Falha ao enviar verificação de e-mail: ' . get_class($exception));
             try {

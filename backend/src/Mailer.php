@@ -2,12 +2,19 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/VerificationEmail.php';
+
 interface MailTransport
 {
     public function send(string $recipient, string $subject, string $text): void;
 }
 
-final class Mailer implements MailTransport
+interface HtmlMailTransport extends MailTransport
+{
+    public function send(string $recipient, string $subject, string $text, ?string $html = null): void;
+}
+
+final class Mailer implements HtmlMailTransport
 {
     private readonly string $transport;
 
@@ -16,7 +23,7 @@ final class Mailer implements MailTransport
         $this->transport = RuntimeConfiguration::mailTransport($forAuthentication);
     }
 
-    public function send(string $recipient, string $subject, string $text): void
+    public function send(string $recipient, string $subject, string $text, ?string $html = null): void
     {
         if (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $recipient)) {
             throw new RuntimeException('Destinatário de e-mail inválido.');
@@ -24,8 +31,10 @@ final class Mailer implements MailTransport
         if ($subject === '' || mb_strlen($subject) > 160 || preg_match('/[\r\n]/', $subject)) {
             throw new RuntimeException('Assunto de e-mail inválido.');
         }
-        if (strlen($text) > 100_000 || str_contains($text, "\0")) {
-            throw new RuntimeException('Conteúdo de e-mail inválido.');
+        foreach ([$text, $html] as $body) {
+            if ($body !== null && (strlen($body) > 100_000 || str_contains($body, "\0"))) {
+                throw new RuntimeException('Conteúdo de e-mail inválido.');
+            }
         }
         if ($this->transport === 'log') {
             $directory = dirname(__DIR__) . '/storage';
@@ -76,11 +85,17 @@ final class Mailer implements MailTransport
                 $mailer->Timeout = 10;
                 $mailer->SMTPDebug = 0;
                 $mailer->CharSet = \PHPMailer\PHPMailer\PHPMailer::CHARSET_UTF8;
-                $mailer->isHTML(false);
-                $mailer->setFrom($from);
+                $mailer->setFrom($from, 'Botanical Essence');
                 $mailer->addAddress($recipient);
                 $mailer->Subject = $subject;
+                $logo = dirname(__DIR__) . '/resources/logo-botanical-crest.png';
                 $mailer->Body = $text;
+                if ($html !== null && is_readable($logo)) {
+                    $mailer->isHTML(true);
+                    $mailer->Body = $html;
+                    $mailer->AltBody = $text;
+                    $mailer->addEmbeddedImage($logo, VerificationEmail::LOGO_CID, 'botanical-essence.png');
+                }
                 $mailer->send();
                 return;
             } catch (\Throwable) {

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-final class RegistrationTestMailer implements MailTransport
+final class RegistrationTestMailer implements HtmlMailTransport
 {
     public array $messages = [];
 
-    public function send(string $recipient, string $subject, string $text): void
+    public function send(string $recipient, string $subject, string $text, ?string $html = null): void
     {
-        $this->messages[] = compact('recipient', 'subject', 'text');
+        $this->messages[] = compact('recipient', 'subject', 'text', 'html');
     }
 }
 
@@ -38,6 +38,23 @@ function authRegressionDatabase(): ?PDO
 }
 
 return [
+    'verification mail includes the brand, escapes names and preserves all eight digits' => static function (): void {
+        $url = 'https://shop.example.test/verify-email';
+        $message = new VerificationEmail('André & <b>Ana</b>', '01234567', $url);
+        $html = $message->html();
+        assertTrueValue(str_contains($html, 'André &amp; &lt;b&gt;Ana&lt;/b&gt;'));
+        assertTrueValue(str_contains($html, 'BOTANICAL ESSENCE'));
+        assertTrueValue(str_contains($html, 'src="cid:' . VerificationEmail::LOGO_CID . '"'));
+        assertTrueValue(is_readable(dirname(__DIR__) . '/resources/logo-botanical-crest.png'));
+        assertTrueValue(str_contains($html, 'href="' . $url . '"'));
+        assertTrueValue(str_contains($html, '>01234567<'));
+        assertTrueValue(str_contains($message->text(), '01234567'));
+        assertTrueValue(str_contains($message->text(), $url));
+        assertTrueValue(!str_contains($html, 'no computador'));
+        $local = new VerificationEmail('Ana', '01234567', 'http://localhost:4300/verify-email');
+        assertTrueValue(str_contains($local->html(), 'no computador'));
+        assertTrueValue(str_contains($local->text(), 'no computador'));
+    },
     'demo SMTP is opt-in, validates the relay and only delivers authentication mail' => static function (): void {
         $local = [
             'APP_ENV' => 'development', 'APP_URL' => 'http://localhost:4300',
@@ -114,9 +131,9 @@ return [
         $pdo->exec("INSERT INTO users (name, email, password_hash, role, status, email_verified_at)
             VALUES ('Ana Silva', 'ana@example.test', 'original', 'customer', 'active', CURRENT_TIMESTAMP),
                    ('New User', 'pending@example.test', 'original', 'customer', 'pending', NULL)");
-        $mailer = new class implements MailTransport {
+        $mailer = new class implements HtmlMailTransport {
             public int $attempts = 0;
-            public function send(string $recipient, string $subject, string $text): void
+            public function send(string $recipient, string $subject, string $text, ?string $html = null): void
             {
                 $this->attempts++;
                 throw new RuntimeException('SMTP unavailable');
@@ -139,6 +156,8 @@ return [
         $service->register($registration);
         assertSameValue(1, count($mailer->messages));
         assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[0]['text'], $matches));
+        assertSameValue(VerificationEmail::SUBJECT, $mailer->messages[0]['subject']);
+        assertTrueValue(str_contains($mailer->messages[0]['html'], '>' . $matches[1] . '<'));
         assertTrueValue(!str_contains($mailer->messages[0]['text'], 'senha'));
         $input = ['email' => 'ana@example.test', 'code' => $matches[1]];
         $wrong = $matches[1] === '00000000' ? '00000001' : '00000000';
@@ -174,8 +193,8 @@ return [
     'registration stays pending and can retry when email delivery fails' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;
-        $failingMailer = new class implements MailTransport {
-            public function send(string $recipient, string $subject, string $text): void
+        $failingMailer = new class implements HtmlMailTransport {
+            public function send(string $recipient, string $subject, string $text, ?string $html = null): void
             {
                 throw new RuntimeException('SMTP unavailable');
             }
