@@ -278,10 +278,12 @@ final class AuthService
             $this->mailer->send(
                 $email,
                 'Confirme sua conta Botanical Essence',
-                "Olá, {$name}!\n\nSua conta Botanical Essence foi criada e aguarda confirmação.\n\nSeu código de confirmação é {$code}.\n\nAcesse {$verificationPage} e informe seu e-mail, o código e a senha criada no cadastro. O código expira em 24 horas. Se você não criou esta conta, ignore esta mensagem."
+                "Olá, {$name}!\n\nSua conta Botanical Essence foi criada e aguarda confirmação.\n\nSeu código de confirmação é {$code}.\n\n"
+                . "Digite o código na tela de confirmação ou abra {$verificationPage} para continuar. "
+                . "O código vale por 24 horas e só pode ser usado uma vez. Se você não criou esta conta, ignore esta mensagem."
             );
         } catch (Throwable $exception) {
-            error_log('Falha ao enviar verificação de e-mail: ' . $exception->getMessage());
+            error_log('Falha ao enviar verificação de e-mail: ' . get_class($exception));
             try {
                 $cleanup = $this->pdo->prepare(
                     'DELETE FROM email_verification_tokens WHERE token_hash = :hash AND used_at IS NULL'
@@ -303,11 +305,12 @@ final class AuthService
 
     public function verifyEmail(array $input): void
     {
-        Validation::allowedFields($input, ['token', 'code', 'email', 'password']);
+        $byCode = !array_key_exists('token', $input);
+        Validation::allowedFields($input, $byCode ? ['email', 'code'] : ['token', 'password']);
         $this->limiter->assertAllowed('verify-email-ip', Request::ip(), 30, 3600);
-        if (isset($input['code'])) {
+        if ($byCode) {
             $email = Validation::email($input);
-            $code = is_string($input['code']) ? $input['code'] : '';
+            $code = is_string($input['code'] ?? null) ? $input['code'] : '';
             $this->limiter->assertAllowed('verify-email-code', $email, 5, 900);
             if (!preg_match('/^[0-9]{8}$/D', $code)) {
                 throw new HttpException('Código de verificação inválido.', 422);
@@ -315,19 +318,16 @@ final class AuthService
             $hash = hash('sha256', $email . '|' . $code);
         } else {
             $plainToken = isset($input['token']) && is_string($input['token']) ? $input['token'] : '';
-            if (!preg_match('/^[a-f0-9]{64}$/', $plainToken)) {
+            if (!preg_match('/^[a-f0-9]{64}$/D', $plainToken)) {
                 throw new HttpException('Link de verificação inválido.', 422);
             }
             $this->limiter->assertAllowed('verify-email-token', hash('sha256', $plainToken), 5, 900);
             $hash = hash('sha256', $plainToken);
         }
-        $password = isset($input['password']) && is_string($input['password']) && mb_strlen($input['password']) <= 128
-            ? $input['password']
-            : '';
         $this->pdo->beginTransaction();
         try {
             $statement = $this->pdo->prepare(
-                'SELECT token.id, token.user_id, user_account.password_hash
+                'SELECT token.user_id, user_account.email, user_account.password_hash
                  FROM email_verification_tokens token
                  INNER JOIN users user_account ON user_account.id = token.user_id
                  WHERE token.token_hash = :hash
@@ -338,10 +338,12 @@ final class AuthService
             );
             $statement->execute([':hash' => $hash]);
             $token = $statement->fetch();
-            if (!$token) {
-                throw new HttpException('Link de verificação inválido ou expirado.', 422);
+            if (!$token || ($byCode && $token['email'] !== $email)) {
+                throw new HttpException('Código ou link de verificação inválido ou expirado.', 422);
             }
-            if (!password_verify($password, (string) $token['password_hash'])) {
+            // Administrative email changes still require the current password and a link.
+            if (!$byCode && (!is_string($input['password'] ?? null) || mb_strlen($input['password']) > 128
+                || !password_verify($input['password'], (string) $token['password_hash']))) {
                 throw new HttpException('Link ou senha de verificação inválido.', 422);
             }
             $update = $this->pdo->prepare(

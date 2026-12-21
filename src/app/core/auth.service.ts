@@ -7,6 +7,7 @@ import { AuthUser, DemoAccount } from '../storefront.models';
 interface SessionResponse {
   user: AuthUser | null;
   csrfToken: string;
+  registrationEmail?: string | null;
 }
 
 interface LoginResponse {
@@ -17,7 +18,6 @@ interface LoginResponse {
 
 interface ActionResponse {
   message: string;
-  developmentVerificationUrl?: string | null;
   developmentResetUrl?: string | null;
 }
 
@@ -32,6 +32,7 @@ export class AuthService implements OnDestroy {
   private readonly sessionFetchCancelled = new Subject<void>();
   readonly sessionChanged$ = this.sessionChangesSubject.asObservable();
   private csrfToken = '';
+  private registrationEmail: string | null = null;
   private sessionRequest: Observable<SessionResponse> | null = null;
   private sessionVersionValue = 0;
   private sessionFetchRevision = 0;
@@ -63,7 +64,7 @@ export class AuthService implements OnDestroy {
   }
 
   initialize(broadcastIdentityChange = this.user() !== null): Observable<SessionResponse> {
-    if (this.csrfToken) return of({ user: this.user(), csrfToken: this.csrfToken });
+    if (this.csrfToken) return of({ user: this.user(), csrfToken: this.csrfToken, registrationEmail: this.registrationEmail });
     if (this.sessionRequest) return this.sessionRequest;
 
     const requestRevision = ++this.sessionFetchRevision;
@@ -73,6 +74,7 @@ export class AuthService implements OnDestroy {
         next: (session) => {
           if (requestRevision !== this.sessionFetchRevision) return;
           this.publishSessionUser(session.user, broadcastIdentityChange);
+          this.registrationEmail = session.registrationEmail ?? null;
           this.csrfToken = session.csrfToken;
           this.ready.set(true);
         },
@@ -109,8 +111,11 @@ export class AuthService implements OnDestroy {
     return this.mutateSession<ActionResponse & { csrfToken: string }>('/api/auth/logout', {}, () => null);
   }
 
-  register(input: Record<string, unknown>): Observable<ActionResponse> {
-    return this.postWithCsrf<ActionResponse>('/api/auth/register', input);
+  register(input: Record<string, unknown> & { email: string }): Observable<ActionResponse> {
+    const email = input.email.trim().toLowerCase();
+    return this.postWithCsrf<ActionResponse>('/api/auth/register', input).pipe(
+      tap(() => { this.registrationEmail = email; })
+    );
   }
 
   forgotPassword(email: string): Observable<ActionResponse> {
@@ -121,8 +126,10 @@ export class AuthService implements OnDestroy {
     return this.postWithCsrf<ActionResponse>('/api/auth/reset-password', { token, password });
   }
 
-  verifyEmail(email: string, code: string, password: string, token?: string): Observable<ActionResponse> {
-    return this.postWithCsrf<ActionResponse>('/api/auth/verify-email', token ? { token, password } : { email, code, password });
+  verifyEmail(input: { email: string; code: string } | { token: string; password: string }): Observable<ActionResponse> {
+    return this.postWithCsrf<ActionResponse>('/api/auth/verify-email', input).pipe(
+      tap(() => { this.registrationEmail = null; })
+    );
   }
 
   postWithCsrf<T>(url: string, body: unknown): Observable<T> {
@@ -186,6 +193,7 @@ export class AuthService implements OnDestroy {
     const identityChanged = previousUser?.id !== user?.id || previousUser?.role !== user?.role;
     this.user.set(user);
     if (!identityChanged) return;
+    this.registrationEmail = null;
     this.sessionVersionValue += 1;
     this.sessionChangesSubject.next(this.sessionVersionValue);
     if (broadcast) this.broadcastSessionChange();
@@ -197,6 +205,7 @@ export class AuthService implements OnDestroy {
     this.sessionFetchRevision += 1;
     this.sessionRequest = null;
     this.csrfToken = '';
+    this.registrationEmail = null;
     this.user.set(null);
     this.ready.set(true);
     this.sessionVersionValue += 1;

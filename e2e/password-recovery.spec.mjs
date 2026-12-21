@@ -4,26 +4,39 @@ import { readFile } from 'node:fs/promises';
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
-test('password recovery resets a confirmed account using its email and signs in with an eight-character password', async ({ page, baseURL }) => {
+test('registration confirms with just the code, then recovery allows a strong eight-character password', async ({ page, baseURL }) => {
   test.skip(!process.env.E2E_MAIL_LOG, 'Requires the isolated mail log and disposable database.');
   const email = `recovery-${randomUUID()}@example.test`;
-  const password = randomUUID();
-  const newPassword = randomUUID().slice(0, 8);
-  const { csrfToken } = await (await page.request.get('/api/auth/session')).json();
-  const headers = { 'X-CSRF-Token': csrfToken };
+  const password = 'Aa1!' + randomUUID();
+  const newPassword = 'Bb2!' + randomUUID().slice(0, 4);
   const latestMail = async () => (await readFile(process.env.E2E_MAIL_LOG, 'utf8'))
     .split('\n---\n').findLast((entry) => entry.includes(`TO: ${email}\n`)) ?? '';
-  const registration = await page.request.post('/api/auth/register', {
-    headers, data: { name: 'Recovery Test', email, password, role: 'customer', acceptTerms: true },
-  });
-  expect(registration.status()).toBe(202);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/create-account');
+  await page.locator('[name="registerName"]').fill('Recovery Test');
+  await page.locator('[name="registerEmail"]').fill(email);
+  await page.locator('[name="registerPassword"]').fill(password);
+  await page.locator('[name="confirmPassword"]').fill(password);
+  await page.locator('[name="acceptTerms"]').check();
+  await page.locator('.register-form [type="submit"]').click();
+  await expect(page).toHaveURL('/verify-email');
+  await expect(page.locator('.verification-recipient strong')).toHaveText(email);
+  await expect(page.locator('.verification-form input')).toHaveCount(1);
+  await page.reload();
+  await expect(page.locator('.verification-recipient strong')).toHaveText(email);
+  await expect(page.locator('.verification-form input')).toHaveCount(1);
+  await expect(page.locator('.verification-form input[type="password"]')).toHaveCount(0);
   const code = (await latestMail()).match(/código de confirmação é ([0-9]{8})/)?.[1];
   expect(Boolean(code)).toBe(true);
-  const verification = await page.request.post('/api/auth/verify-email', { headers, data: { email, password, code } });
-  expect(verification.ok()).toBe(true);
+  await page.locator('[name="verificationCode"]').fill(code);
+  const verification = page.waitForRequest('**/api/auth/verify-email');
+  await page.locator('.verification-form [type="submit"]').click();
+  expect(Object.keys((await verification).postDataJSON()).sort()).toEqual(['code', 'email']);
+  await expect(page).toHaveURL('/login');
+  await expect(page.locator('.auth-form [role="status"]')).toContainText('Email confirmed');
+  const session = await (await page.request.get('/api/auth/session')).json();
+  expect(session.registrationEmail).toBeNull();
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/login');
   await page.locator('[name="loginEmail"]').fill(email);
   const forgot = page.getByRole('button', { name: 'Forgot password?' });
   await expect(forgot).toHaveCSS('border-top-width', '0px');

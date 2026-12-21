@@ -64,7 +64,11 @@
 .demo-login > div { display: grid; gap: 9px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 13px; }
 .demo-login .button { justify-content: center; padding-left: 14px; padding-right: 14px; width: 100%; }
 .demo-login p { color: #525a4f; font-size: 10px; margin: 10px 0 0; }
-.password-hint { color: #4f584b; font-size: 11px; margin: -4px 0 12px; }
+.password-hint { color: #4f584b; font-size: 13px; line-height: 1.5; margin: -4px 0 16px; }
+.verification-form .form-heading { margin-bottom: 20px; }
+.verification-recipient { color: #525a4f; font-size: 15px; line-height: 1.6; }
+.verification-recipient strong { color: var(--green-900); display: block; overflow-wrap: anywhere; }
+.verification-form input[name="verificationCode"] { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .28em; text-align: center; }
 @media (max-width: 980px) {
   :host { max-width: 480px; }
   .auth-back { margin-bottom: 18px; }

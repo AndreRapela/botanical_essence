@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
+import { passwordRequirements } from './core/password-policy';
 import { AuthMode, DemoAccount, Language } from './storefront.models';
 
 export interface LoginFormState {
@@ -49,7 +50,8 @@ export class AuthFormComponent {
   @Input({ required: true }) forgotEmail = '';
   @Input() hasResetToken = false;
   @Input({ required: true }) resetForm!: ResetPasswordFormState;
-  @Input({ required: true }) verificationPassword = '';
+  @Input() linkPassword = '';
+  @Input() emailPrefilled = false;
   @Input() verificationEmail = '';
   @Input() verificationCode = '';
 
@@ -65,9 +67,18 @@ export class AuthFormComponent {
   @Output() readonly showPasswordChange = new EventEmitter<boolean>();
   @Output() readonly rememberMeChange = new EventEmitter<boolean>();
   @Output() readonly forgotEmailChange = new EventEmitter<string>();
-  @Output() readonly verificationPasswordChange = new EventEmitter<string>();
+  @Output() readonly linkPasswordChange = new EventEmitter<string>();
   @Output() readonly verificationEmailChange = new EventEmitter<string>();
   @Output() readonly verificationCodeChange = new EventEmitter<string>();
+
+  readonly passwordRequirements = passwordRequirements;
+  editingEmail = false;
+
+  changeVerificationEmail(): void {
+    this.editingEmail = true;
+    this.verificationEmailChange.emit('');
+    this.verificationCodeChange.emit('');
+  }
 
   copy(en: string, fr: string): string {
     return this.language === 'fr' ? fr : en;

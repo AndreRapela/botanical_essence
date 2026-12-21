@@ -111,6 +111,7 @@ try {
     $router->add('GET', '/api/auth/session', static fn (): array => [
         'user' => $auth->currentUser(),
         'csrfToken' => Csrf::token(),
+        'registrationEmail' => SessionManager::registrationEmail(),
     ]);
     $router->add('GET', '/api/auth/demo-accounts', static fn (): array => $auth->demoAccounts());
     $router->add('POST', '/api/auth/login', static function () use ($auth): array {
@@ -126,7 +127,10 @@ try {
         return ['message' => 'Sessão encerrada.', 'csrfToken' => Csrf::token()];
     });
     $router->add('POST', '/api/auth/register', static function () use ($auth): array {
-        $result = $auth->register(Request::json());
+        $input = Request::json();
+        $result = $auth->register($input);
+        // Remember the submitted address for all accepted responses, including duplicates.
+        SessionManager::rememberRegistration(Validation::email($input));
         return [
             'message' => 'Se os dados puderem ser cadastrados, enviaremos a confirmação para o e-mail informado.',
             'developmentVerificationUrl' => $result['developmentVerificationUrl'] ?? null,
@@ -135,6 +139,7 @@ try {
     });
     $router->add('POST', '/api/auth/verify-email', static function () use ($auth): array {
         $auth->verifyEmail(Request::json());
+        SessionManager::clearRegistration();
         return ['message' => 'E-mail confirmado. Agora você pode entrar.'];
     });
     $router->add('POST', '/api/auth/forgot-password', static function () use ($auth): array {

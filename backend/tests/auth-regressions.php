@@ -69,20 +69,21 @@ return [
         $expired = $request('production', 'smtp');
         assertTrueValue(hash('sha256', $expired) === $pdo->query('SELECT token_hash FROM password_reset_tokens')->fetchColumn());
         $pdo->exec('UPDATE password_reset_tokens SET expires_at = CURRENT_TIMESTAMP - INTERVAL 1 SECOND');
-        assertHttpException(static fn () => $service->resetPassword(['token' => $expired, 'password' => '12345678']), 422);
+        assertHttpException(static fn () => $service->resetPassword(['token' => $expired, 'password' => 'Abc1234!']), 422);
         $sibling = $request('development', 'smtp');
         $token = $request('development', 'log');
         assertTrueValue($sibling !== $token);
         assertHttpException(static fn () => $service->requestPasswordReset($input), 429);
         assertHttpException(static fn () => $service->resetPassword(['token' => $token, 'password' => '1234567']), 422, 'password');
+        assertHttpException(static fn () => $service->resetPassword(['token' => $token, 'password' => 'Abcd1234']), 422, 'password');
         assertSameValue('original', $pdo->query('SELECT password_hash FROM users')->fetchColumn());
-        $service->resetPassword(['token' => $token, 'password' => '12345678']);
+        $service->resetPassword(['token' => $token, 'password' => 'Abc1234!']);
         $user = $pdo->query('SELECT password_hash, auth_version FROM users')->fetch();
-        assertTrueValue(password_verify('12345678', $user['password_hash']));
+        assertTrueValue(password_verify('Abc1234!', $user['password_hash']));
         assertSameValue(4, (int) $user['auth_version']);
         assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM password_reset_tokens')->fetchColumn());
         foreach ([$sibling, $token] as $used) {
-            assertHttpException(static fn () => $service->resetPassword(['token' => $used, 'password' => '87654321']), 422);
+            assertHttpException(static fn () => $service->resetPassword(['token' => $used, 'password' => 'Xyz1234!']), 422);
         }
     },
     'password recovery skips unknown and pending accounts and removes undelivered links' => static function (): void {
@@ -111,15 +112,42 @@ return [
         if ($pdo === null) return;
         $mailer = new RegistrationTestMailer();
         $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
-        $service->register(['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => '12345678', 'role' => 'customer', 'acceptTerms' => true]);
+        $registration = ['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => 'Abc1234!', 'role' => 'customer', 'acceptTerms' => true];
+        assertHttpException(static fn () => $service->register([...$registration, 'password' => '12345678']), 422, 'password');
+        $service->register($registration);
         assertSameValue(1, count($mailer->messages));
         assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[0]['text'], $matches));
-        $input = ['email' => 'ana@example.test', 'code' => $matches[1], 'password' => '12345678'];
-        assertHttpException(static fn () => $service->verifyEmail([...$input, 'password' => 'wrong-password']), 422);
+        assertTrueValue(!str_contains($mailer->messages[0]['text'], 'senha'));
+        $input = ['email' => 'ana@example.test', 'code' => $matches[1]];
+        $wrong = $matches[1] === '00000000' ? '00000001' : '00000000';
+        assertHttpException(static fn () => $service->verifyEmail([...$input, 'email' => 'different@example.test']), 422);
+        assertHttpException(static fn () => $service->verifyEmail([...$input, 'code' => $wrong]), 422);
+        assertHttpException(static fn () => $service->verifyEmail([...$input, 'token' => str_repeat('a', 64)]), 422);
+        assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());
         $service->verifyEmail($input);
         assertSameValue('active', $pdo->query('SELECT status FROM users')->fetchColumn());
         assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
         assertHttpException(static fn () => $service->verifyEmail($input), 422);
+    },
+    'confirmation rejects expired codes and still protects administrative links with the current password' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $service = new AuthService($pdo, new RegistrationTestMailer(), new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        $password = 'legacy-password';
+        $email = 'ana@example.test';
+        $pdo->prepare("INSERT INTO users (id, name, email, password_hash, role, status)
+            VALUES (1, 'Ana Silva', :email, :hash, 'customer', 'pending')")
+            ->execute([':email' => $email, ':hash' => password_hash($password, PASSWORD_DEFAULT)]);
+        $token = bin2hex(random_bytes(32));
+        $pdo->prepare('INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+            VALUES (1, :expired, CURRENT_TIMESTAMP - INTERVAL 1 SECOND), (1, :link, CURRENT_TIMESTAMP + INTERVAL 1 HOUR)')
+            ->execute([':expired' => hash('sha256', $email . '|01234567'), ':link' => hash('sha256', $token)]);
+        assertHttpException(static fn () => $service->verifyEmail(['email' => $email, 'code' => '01234567']), 422);
+        assertHttpException(static fn () => $service->verifyEmail(['token' => $token]), 422);
+        assertHttpException(static fn () => $service->verifyEmail(['token' => $token, 'password' => 'wrong']), 422);
+        assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());
+        $service->verifyEmail(['token' => $token, 'password' => $password]);
+        assertSameValue('active', $pdo->query('SELECT status FROM users')->fetchColumn());
     },
     'registration stays pending and can retry when email delivery fails' => static function (): void {
         $pdo = authRegressionDatabase();
@@ -130,7 +158,7 @@ return [
                 throw new RuntimeException('SMTP unavailable');
             }
         };
-        $input = ['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => '12345678', 'role' => 'customer', 'acceptTerms' => true];
+        $input = ['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => 'Abc1234!', 'role' => 'customer', 'acceptTerms' => true];
         $service = new AuthService($pdo, $failingMailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
         assertHttpException(static fn () => $service->register($input), 503);
         assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());

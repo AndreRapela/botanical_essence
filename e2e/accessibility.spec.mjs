@@ -27,6 +27,7 @@ const publicPages = [
   { name: 'returns policy', path: '/returns' },
   { name: 'login', path: '/login' },
   { name: 'forgot password', path: '/forgot-password' },
+  { name: 'email confirmation', path: '/verify-email', ready: '.verification-form' },
   { name: 'reset without a link', path: '/reset-password' },
   { name: 'registration', path: '/login', prepare: async (page) => {
     await page.goto('/login', { waitUntil: 'domcontentloaded' });

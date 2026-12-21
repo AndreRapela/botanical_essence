@@ -144,6 +144,7 @@ export function applyLanguage(this: PageTitleContext, language: Language): void 
       essence: { en: 'Our essence', fr: 'Notre essence' }, favorites: { en: 'Your favorites', fr: 'Vos favoris' },
       account: this.authMode === 'forgot' ? { en: 'Forgot password', fr: 'Mot de passe oublié' }
         : this.authMode === 'reset' ? { en: 'Reset password', fr: 'Réinitialiser le mot de passe' }
+        : this.authMode === 'verify' ? { en: 'Confirm your email', fr: 'Confirmez votre e-mail' }
         : {
           en: this.user ? 'Your account' : this.authMode === 'register' ? 'Create account' : 'Sign in',
           fr: this.user ? 'Votre compte' : this.authMode === 'register' ? 'Créer un compte' : 'Connexion'

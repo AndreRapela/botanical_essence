@@ -247,8 +247,28 @@ final class SessionManager
         self::rotatePeriodically();
     }
 
+    public static function rememberRegistration(string $email): void
+    {
+        $_SESSION['registration'] = ['email' => $email, 'expires' => time() + 86400];
+    }
+
+    public static function registrationEmail(): ?string
+    {
+        if (isset($_SESSION['user_id']) || ($_SESSION['registration']['expires'] ?? 0) <= time()) {
+            unset($_SESSION['registration']);
+            return null;
+        }
+        return $_SESSION['registration']['email'];
+    }
+
+    public static function clearRegistration(): void
+    {
+        unset($_SESSION['registration']);
+    }
+
     public static function login(int $userId, int $authVersion, bool $remember): void
     {
+        self::clearRegistration();
         session_regenerate_id(true);
         $_SESSION['user_id'] = $userId;
         $_SESSION['auth_version'] = $authVersion;

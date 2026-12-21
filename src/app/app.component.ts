@@ -255,8 +255,9 @@ export class StorefrontComponent {
   forgotEmail = '';
   resetToken = '';
   resetForm = { password: '', confirmPassword: '' };
-  verificationPassword = '';
+  linkPassword = '';
   verificationEmail = '';
+  verificationEmailPrefilled = false;
   verificationCode = '';
   contactSent = false;
   contactLoading = false;
@@ -355,8 +356,8 @@ export class StorefrontComponent {
   constructor() {
     this.applyLanguage(this.currentLanguage);
     this.auth.sessionChanged$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
-      // The initial session response can arrive after the reset link was parsed.
-      const initialToken = this.authMode === 'reset' && !this.auth.ready() && this.user ? this.resetToken : '';
+      // The initial session response can arrive after an email link was parsed.
+      const initialToken = (this.authMode === 'reset' || this.authMode === 'verify') && !this.auth.ready() && this.user ? this.resetToken : '';
       this.clearSensitiveSessionData();
       this.resetToken = initialToken;
       if (!this.user) {
@@ -381,6 +382,8 @@ export class StorefrontComponent {
           this.forgotEmail = info.recoveryEmail;
         } else if (this.authMode === 'login' && info === 'password-reset') {
           this.authSuccess = this.copy('Password changed. You can sign in now.', 'Mot de passe modifié. Vous pouvez vous connecter.');
+        } else if (this.authMode === 'login' && info === 'email-verified') {
+          this.authSuccess = this.copy('Email confirmed. You can sign in now.', 'E-mail confirmé. Vous pouvez vous connecter.');
         }
       }
       this.applyLanguage(this.currentLanguage);
@@ -444,7 +447,11 @@ export class StorefrontComponent {
       this.cdr.markForCheck();
     });
     this.auth.initialize().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
-      next: () => {
+      next: ({ registrationEmail }) => {
+        if (this.authMode === 'verify' && !this.resetToken && registrationEmail && !this.verificationEmail) {
+          this.verificationEmail = registrationEmail;
+          this.verificationEmailPrefilled = true;
+        }
         this.syncAuthenticatedUser();
         if (this.currentPage === 'product' && this.selectedProduct) this.loadProductReviews(this.selectedProduct);
       },
@@ -916,7 +923,8 @@ export class StorefrontComponent {
     this.forgotEmail = '';
     this.resetToken = '';
     this.resetForm = { password: '', confirmPassword: '' };
-    this.verificationPassword = '';
+    this.linkPassword = '';
+    this.verificationEmailPrefilled = false;
     this.verificationEmail = '';
     this.verificationCode = '';
     this.showPassword = false;

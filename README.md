@@ -43,7 +43,7 @@ O workflow `quality.yml` executa CI, não deploy. Na consulta de 15/10/2026, a [
 ## O que está implementado
 
 - Catálogo e vendedores carregados da API, com paginação e preços em EUR.
-- Cadastro de cliente ou vendedor, confirmação de e-mail com token + senha, login, logout e recuperação de senha.
+- Cadastro de cliente ou vendedor, confirmação de e-mail com código de oito dígitos, login, logout e recuperação de senha.
 - Perfil pessoal editável com histórico de compras e acesso aos próprios anúncios.
 - Qualquer conta de usuário pode criar um perfil vendedor, preparar rascunhos, publicar, editar estoque e arquivar seus produtos.
 - Administração completa de contas, lojas e produtos, além de aprovação/revogação de vendedores, aviso por e-mail de novas lojas e trilha de auditoria.
@@ -126,9 +126,11 @@ Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exa
 
 `ENABLE_DEMO_ACCOUNTS=true` deve ser usado somente com `APP_ENV=development`. A API exige as duas condições; em produção, os endpoints de acesso rápido ficam indisponíveis e as contas demo são desativadas pela inicialização.
 
-O cadastro envia um código aleatório de oito dígitos por e-mail. Para ativar a conta, informe o e-mail, o código e a senha criada no cadastro. O código expira em 24 horas e só pode ser usado uma vez. Para solicitar outro código, repita o cadastro com o mesmo e-mail e senha. Links de confirmação antigos continuam aceitos.
+No cadastro e na redefinição de senha, use de 8 a 128 caracteres, incluindo letra maiúscula, letra minúscula, número e símbolo. A regra é aplicada ao criar uma senha. Contas existentes continuam acessíveis com a senha atual.
 
-Em [Entrar](http://localhost:4300/login) ou no cadastro, selecione **Forgot password?** e informe o e-mail de uma conta ativa e confirmada. A resposta é a mesma para endereços cadastrados e desconhecidos. O link enviado por e-mail vale por 30 minutos e carrega o token no fragmento da URL. A nova senha deve ter de 8 a 128 caracteres. Ao salvá-la, o sistema invalida os outros links de recuperação e as sessões anteriores da conta. Para enviar e-mails reais, configure SMTP e `MAIL_FROM` no ambiente privado.
+O cadastro envia um código aleatório de oito dígitos por e-mail. A tela de confirmação mostra o endereço informado e pede apenas o código. A sessão guarda o endereço por até 24 horas para permitir recarregar a página. Em outro navegador, informe o e-mail e o código. O código expira em 24 horas e só pode ser usado uma vez. Para solicitar outro, repita o cadastro com o mesmo e-mail e senha. Links de alteração de e-mail emitidos pela administração continuam exigindo a senha atual.
+
+Em [Entrar](http://localhost:4300/login) ou no cadastro, selecione **Forgot password?** e informe o e-mail de uma conta ativa e confirmada. A resposta é a mesma para endereços cadastrados e desconhecidos. O link enviado por e-mail vale por 30 minutos e carrega o token no fragmento da URL. Ao salvar a nova senha, o sistema invalida os outros links de recuperação e as sessões anteriores da conta. Para enviar e-mails reais, configure SMTP e `MAIL_FROM` no ambiente privado.
 
 Se a API ficar atrás de proxies, habilite `TRUST_PROXY_HEADERS=true` e configure `TRUSTED_PROXY_IPS` com os IPs/CIDRs exatos dos proxies de borda. `TRUSTED_PROXY_HOSTS` aceita somente nomes de serviço internos simples, como `frontend` quando essa for a origem de conexão da API; verifique que o Compose passe esse host explicitamente. Sem configuração, o PHP confia apenas em loopback. O endereço do cliente é resolvido da direita para a esquerda na cadeia `X-Forwarded-For`, parando no primeiro salto não confiável, o que ignora prefixos forjados pelo cliente quando os proxies confiáveis acrescentam os endereços de origem. Cadeias inválidas, acima de 32 saltos ou acima de 4 KiB falham para o peer TCP observado. Configure cada proxy para sobrescrever ou acrescentar corretamente esse header e nunca confie em headers encaminhados diretamente da internet.
 
@@ -197,11 +199,11 @@ Todas as rotas `POST` exigem o token recebido em `GET /api/auth/session` no head
 | GET | `/api/product-reviews` | Avaliações públicas, média e avaliação do usuário para um produto |
 | POST | `/api/product-reviews` | Cria ou atualiza uma única avaliação autenticada por usuário/produto |
 | GET | `/api/sellers` | Vendedores paginados |
-| GET | `/api/auth/session` | Usuário atual e token CSRF |
+| GET | `/api/auth/session` | Usuário atual, token CSRF e endereço de cadastro pendente na sessão, quando disponível |
 | GET | `/api/auth/demo-accounts` | Lista acessos rápidos somente quando a demonstração local está habilitada |
 | POST | `/api/auth/demo-login` | Inicia sessão demo por papel, sem expor credenciais |
 | POST | `/api/auth/register` | Cadastro e envio de confirmação |
-| POST | `/api/auth/verify-email` | Confirma a conta com token de uso único e a senha do cadastro |
+| POST | `/api/auth/verify-email` | Confirma o cadastro com e-mail e código de uso único. Para links de alteração de e-mail, recebe o token e a senha atual |
 | POST | `/api/auth/login` | Autenticação |
 | POST | `/api/auth/logout` | Encerramento da sessão |
 | POST | `/api/auth/forgot-password` | Solicitação genérica de recuperação |

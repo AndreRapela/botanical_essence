@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 
 import type { AuthService } from './core/auth.service';
 import type { CommerceService } from './core/commerce.service';
+import { isValidNewPassword, passwordRequirements } from './core/password-policy';
 import type { StoreService } from './core/store.service';
 import type { AccountProfile, AuthMode, DemoAccount, Page } from './storefront.models';
 
@@ -23,7 +24,8 @@ export interface AuthActionsContext {
   authError: string;
   authSuccess: string;
   authActionUrl: string;
-  verificationPassword: string;
+  showPassword: boolean;
+  linkPassword: string;
   verificationEmail: string;
   verificationCode: string;
   loginForm: { email: string; password: string };
@@ -70,7 +72,7 @@ export function scrollTo(this: AuthActionsContext, id: string): void {
   }
 
 export function switchAuth(this: AuthActionsContext, mode: AuthMode): void {
-    this.verificationPassword = '';
+    this.linkPassword = '';
     this.navigatePage('account', mode);
   }
 
@@ -149,6 +151,7 @@ export function saveProfile(this: AuthActionsContext): void {
   }
 
 export function submitRegister(this: AuthActionsContext): void {
+    if (this.authLoading) return;
     this.authError = '';
     this.authSuccess = '';
     const form = this.registerForm;
@@ -156,8 +159,8 @@ export function submitRegister(this: AuthActionsContext): void {
       this.authError = this.copy('Complete all required fields.', 'Complétez tous les champs obligatoires.');
       return;
     }
-    if (Array.from(form.password).length < 8 || Array.from(form.password).length > 128) {
-      this.authError = this.copy('Use at least 8 characters.', 'Utilisez au moins 8 caractères.');
+    if (!isValidNewPassword(form.password)) {
+      this.authError = this.copy(passwordRequirements.en, passwordRequirements.fr);
       return;
     }
     if (form.password !== form.confirmPassword) {
@@ -173,9 +176,9 @@ export function submitRegister(this: AuthActionsContext): void {
       return;
     }
     this.authLoading = true;
-    const registration: Record<string, unknown> = {
+    const registration = {
       name: form.name,
-      email: form.email,
+      email: form.email.trim(),
       password: form.password,
       role: form.role,
       acceptTerms: form.acceptTerms
@@ -189,20 +192,12 @@ export function submitRegister(this: AuthActionsContext): void {
       });
     }
     this.auth.register(registration).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
-      next: (response) => {
+      next: () => {
         this.authLoading = false;
-        this.loginForm.email = form.email;
         this.registerForm.password = '';
         this.registerForm.confirmPassword = '';
-        this.authActionUrl = response.developmentVerificationUrl ?? '';
-        this.verificationEmail = form.email;
-        this.verificationCode = '';
-        void this.router.navigateByUrl('/verify-email').then(() => {
-          this.authSuccess = this.copy(
-            'If this address can be registered, a confirmation code is on its way. Enter it below to confirm your account.',
-            'Si cette adresse peut être inscrite, un code de confirmation va être envoyé. Saisissez-le ci-dessous.'
-          );
-        });
+        this.showPassword = false;
+        void this.router.navigateByUrl('/verify-email');
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
@@ -255,9 +250,8 @@ export function submitResetPassword(this: AuthActionsContext): void {
     if (this.authLoading || !this.resetToken) return;
     this.authError = '';
     this.authSuccess = '';
-    const length = Array.from(this.resetForm.password).length;
-    if (length < 8 || length > 128) {
-      this.authError = this.copy('Use 8 to 128 characters.', 'Utilisez de 8 à 128 caractères.');
+    if (!isValidNewPassword(this.resetForm.password)) {
+      this.authError = this.copy(passwordRequirements.en, passwordRequirements.fr);
       return;
     }
     if (this.resetForm.password !== this.resetForm.confirmPassword) {
@@ -287,30 +281,48 @@ export function submitResetPassword(this: AuthActionsContext): void {
   }
 
 export function submitVerifyEmail(this: AuthActionsContext): void {
+    if (this.authLoading) return;
     this.authError = '';
     this.authSuccess = '';
-    if (!this.verificationPassword || (!this.resetToken && (!this.verificationEmail || !/^\d{8}$/.test(this.verificationCode)))) {
-      this.authError = this.copy('Enter your email, eight-digit code and registration password.', 'Saisissez votre e-mail, le code à huit chiffres et le mot de passe d’inscription.');
+    const email = this.verificationEmail.trim();
+    if (this.resetToken && !this.linkPassword) {
+      this.authError = this.copy('Enter your current password.', 'Saisissez votre mot de passe actuel.');
       return;
     }
+    if (!this.resetToken && !email) {
+      this.authError = this.copy('Enter your email address.', 'Saisissez votre adresse e-mail.');
+      return;
+    }
+    if (!this.resetToken && !/^\d{8}$/.test(this.verificationCode)) {
+      this.authError = this.copy('Enter the eight-digit confirmation code.', 'Saisissez le code de confirmation à huit chiffres.');
+      return;
+    }
+    const input = this.resetToken
+      ? { token: this.resetToken, password: this.linkPassword }
+      : { email, code: this.verificationCode };
     this.authLoading = true;
-    this.auth.verifyEmail(this.verificationEmail, this.verificationCode, this.verificationPassword, this.resetToken || undefined).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
+    this.auth.verifyEmail(input).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.authLoading = false;
-        this.verificationPassword = '';
+        this.linkPassword = '';
         this.verificationCode = '';
         this.verificationEmail = '';
         this.resetToken = '';
-        void this.router.navigateByUrl('/login').then(() => {
-          this.authSuccess = this.copy('Email confirmed. You can sign in now.', 'E-mail confirmé. Vous pouvez vous connecter.');
-        });
+        void this.router.navigateByUrl('/login', { replaceUrl: true, info: 'email-verified' });
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
-        this.verificationPassword = '';
-        this.authError = error.status === 429
-          ? this.copy('Too many attempts. Please try again later.', 'Trop de tentatives. Réessayez plus tard.')
-          : this.apiError(error, this.copy('The code or password is invalid or expired.', 'Le code ou le mot de passe est invalide ou expiré.'));
+        this.linkPassword = '';
+        this.verificationCode = '';
+        if (error.status === 429) {
+          this.authError = this.copy('Too many attempts. Please try again later.', 'Trop de tentatives. Réessayez plus tard.');
+        } else if (error.status === 422) {
+          this.authError = this.resetToken
+            ? this.copy('This link or password is invalid.', 'Ce lien ou ce mot de passe est invalide.')
+            : this.copy('Check your email address and code. The code may have expired.', 'Vérifiez votre adresse e-mail et le code. Le code a peut-être expiré.');
+        } else {
+          this.authError = this.copy('We could not confirm your email. Try again.', 'Impossible de confirmer votre e-mail. Réessayez.');
+        }
       }
     });
   }

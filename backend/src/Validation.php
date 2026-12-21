@@ -47,14 +47,15 @@ final class Validation
         }
         $password = $input[$field];
         $length = mb_strlen($password, 'UTF-8');
-        $valid = $length >= 8 && $length <= 128;
+        $valid = $length >= 8 && $length <= 128
+            && preg_match('/\p{Lu}/u', $password)
+            && preg_match('/\p{Ll}/u', $password)
+            && preg_match('/\p{Nd}/u', $password)
+            && preg_match('/[\p{P}\p{S}]/u', $password);
 
         if (!$valid) {
-            throw new HttpException(
-                'A senha deve ter de 8 a 128 caracteres.',
-                422,
-                [$field => 'Use pelo menos 8 caracteres.']
-            );
+            $message = 'Use de 8 a 128 caracteres com letra maiúscula, letra minúscula, número e símbolo.';
+            throw new HttpException($message, 422, [$field => $message]);
         }
         return $password;
     }

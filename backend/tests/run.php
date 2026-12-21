@@ -1943,11 +1943,30 @@ $tests = [
     'password policy accepts a strong password' => static function (): void {
         assertSameValue('Strong-pass1!', Validation::password(['password' => 'Strong-pass1!']));
     },
-    'password policy accepts eight characters and rejects shorter or oversized passwords' => static function (): void {
-        assertSameValue('password', Validation::password(['password' => 'password']));
-        assertSameValue('12345678', Validation::password(['password' => '12345678']));
-        assertHttpException(static fn () => Validation::password(['password' => '1234567']), 422, 'password');
-        assertHttpException(static fn () => Validation::password(['password' => str_repeat('a', 129)]), 422, 'password');
+    'new passwords require 8 to 128 characters, both cases, a digit and a symbol' => static function (): void {
+        foreach (['Abc1234!', 'Été1234!', 'Aa1!' . str_repeat('a', 124)] as $valid) {
+            assertSameValue($valid, Validation::password(['password' => $valid]));
+        }
+        foreach (['Abc123!', 'abc1234!', 'ABC1234!', 'Abcdefg!', 'Abcd1234', 'Abcd123 ', '12345678', 'Aa1!' . str_repeat('a', 125)] as $invalid) {
+            assertHttpException(static fn () => Validation::password(['password' => $invalid]), 422, 'password');
+        }
+    },
+    'the pending registration address is temporary and private to the anonymous session' => static function (): void {
+        $previous = $_SESSION ?? [];
+        try {
+            $_SESSION = [];
+            SessionManager::rememberRegistration('ana@example.test');
+            assertSameValue('ana@example.test', SessionManager::registrationEmail());
+            $_SESSION['registration']['expires'] = time() - 1;
+            assertSameValue(null, SessionManager::registrationEmail());
+            SessionManager::rememberRegistration('ana@example.test');
+            $_SESSION['user_id'] = 23;
+            assertSameValue(null, SessionManager::registrationEmail());
+            unset($_SESSION['user_id']);
+            assertSameValue(null, SessionManager::registrationEmail());
+        } finally {
+            $_SESSION = $previous;
+        }
     },
     'cart input merges duplicate products and sorts ids' => static function (): void {
         $quantities = CartItems::quantities([

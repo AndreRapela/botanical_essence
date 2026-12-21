@@ -113,24 +113,42 @@ describe('AuthFormComponent', () => {
     reset.fixture.destroy();
   });
 
-  it('collects the email, code and registration password for confirmation', () => {
+  it('shows the registered address and only asks for the code, with an option to change email', () => {
     const { fixture, component } = create('verify');
     const element: HTMLElement = fixture.nativeElement;
     const verified = vi.fn();
-    const mode = vi.fn();
+    const changed = vi.fn();
     component.submitVerifyEmail.subscribe(verified);
-    component.switchAuth.subscribe(mode);
-    expect(element.querySelector('[name="verificationPassword"]')?.getAttribute('maxlength')).toBe('128');
+    component.verificationEmailChange.subscribe(changed);
+    fixture.componentRef.setInput('verificationEmail', 'ana@example.test');
+    fixture.componentRef.setInput('emailPrefilled', true);
+    fixture.detectChanges();
+    expect(element.textContent).toContain('ana@example.test');
+    expect(element.querySelectorAll('input')).toHaveLength(1);
+    expect(element.querySelector('input[type="password"]')).toBeNull();
     expect(element.querySelector('[name="verificationCode"]')?.getAttribute('pattern')).toBe('[0-9]{8}');
-    expect(element.querySelector('[name="verificationEmail"]')).not.toBeNull();
+    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('autocomplete')).toBe('one-time-code');
     (element.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(verified).toHaveBeenCalledOnce();
 
-    fixture.componentRef.setInput('authSuccess', 'Email verified.');
+    (element.querySelector('.recovery-link') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(element.querySelector('[role="status"]')?.textContent).toContain('Email verified.');
-    (element.querySelector('.submit-button') as HTMLButtonElement).click();
-    expect(mode).toHaveBeenCalledWith('login');
+    expect(changed).toHaveBeenCalledWith('');
+    expect(element.querySelector('[name="verificationEmail"]')).not.toBeNull();
+    expect(element.querySelector('input[type="password"]')).toBeNull();
+    fixture.destroy();
+  });
+
+  it('accepts email and code on direct entry and keeps administrative links separate', () => {
+    const { fixture } = create('verify', 'fr');
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[name="verificationEmail"]')).not.toBeNull();
+    expect(element.querySelector('[name="verificationCode"]')).not.toBeNull();
+    expect(element.querySelector('input[type="password"]')).toBeNull();
+    fixture.componentRef.setInput('hasResetToken', true);
+    fixture.detectChanges();
+    expect(element.querySelector('[name="linkPassword"]')).not.toBeNull();
+    expect(element.querySelector('[name="verificationCode"]')).toBeNull();
     fixture.destroy();
   });
 });

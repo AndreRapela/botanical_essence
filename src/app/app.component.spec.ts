@@ -138,14 +138,17 @@ describe('StorefrontComponent', () => {
     component.resetForm = { password: '1234567', confirmPassword: '1234567' };
     component.submitResetPassword();
     expect(component.authError).toContain('8');
-    component.resetForm.password = '12345678';
+    component.resetForm.password = component.resetForm.confirmPassword = '12345678';
+    component.submitResetPassword();
+    expect(component.authError).toContain('symbol');
+    component.resetForm.password = 'Abc1234!';
     component.submitResetPassword();
     expect(component.authError).toContain('match');
     http.expectNone('/api/auth/reset-password');
-    component.resetForm.confirmPassword = '12345678';
+    component.resetForm.confirmPassword = 'Abc1234!';
     component.submitResetPassword();
     const request = http.expectOne('/api/auth/reset-password');
-    expect(request.request.body).toEqual({ token, password: '12345678' });
+    expect(request.request.body).toEqual({ token, password: 'Abc1234!' });
     request.flush({ message: 'Accepted' });
     expect(component.resetToken).toBe('');
     expect(component.resetForm.password).toBe('');
@@ -158,7 +161,7 @@ describe('StorefrontComponent', () => {
     const { fixture, http } = bootStorefront('account', {}, 'reset');
     const component = fixture.componentInstance;
     component.resetToken = 'b'.repeat(64);
-    component.resetForm = { password: '12345678', confirmPassword: '12345678' };
+    component.resetForm = { password: 'Abc1234!', confirmPassword: 'Abc1234!' };
     component.submitResetPassword();
     http.expectOne('/api/auth/reset-password').flush({}, { status: 422, statusText: 'Expired' });
     expect(component.resetToken).toBe('');
@@ -169,24 +172,52 @@ describe('StorefrontComponent', () => {
     fixture.destroy();
   });
 
-  it('submits registration with an eight-character password', async () => {
-    const { fixture, http } = bootStorefront('account');
+  it('retains the submitted email across navigation and clears the registration passwords', () => {
+    const { fixture, http, router } = bootStorefront('account', {}, 'register');
     const component = fixture.componentInstance;
     component.registerForm = {
-      name: 'Ana Silva', email: 'ana@example.com', password: '12345678', confirmPassword: '12345678',
+      name: 'Ana Silva', email: 'Ana@example.com', password: 'Abc1234!', confirmPassword: 'Abc1234!',
       role: 'customer', storeName: '', city: '', region: '', country: 'Belgium', acceptTerms: true
     };
     component.submitRegister();
     const request = http.expectOne('/api/auth/register');
-    expect(request.request.body.password).toBe('12345678');
+    expect(request.request.body.password).toBe('Abc1234!');
+    component.registerForm.email = 'another@example.com';
     request.flush({ message: 'Accepted' });
-    await Promise.resolve();
-    expect(component.authSuccess).toContain('confirmation code');
+    expect(component.registerForm.password).toBe('');
+    expect(component.registerForm.confirmPassword).toBe('');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/verify-email');
+    component.auth.initialize().subscribe(session => expect(session.registrationEmail).toBe('ana@example.com'));
     http.verify();
     fixture.destroy();
   });
 
-  it('rejects passwords shorter than eight and explains email delivery failures', () => {
+  it('handles incomplete and rejected codes before confirming with just the address and code', () => {
+    const { fixture, http, router } = bootStorefront('account', {}, 'verify');
+    const component = fixture.componentInstance;
+    component.verificationEmail = 'ana@example.test';
+    component.verificationCode = '1234567';
+    component.submitVerifyEmail();
+    expect(component.authError).toContain('eight-digit');
+    http.expectNone('/api/auth/verify-email');
+    component.verificationCode = '12345678';
+    component.submitVerifyEmail();
+    http.expectOne('/api/auth/verify-email').flush({}, { status: 422, statusText: 'Invalid' });
+    expect(component.authError).toContain('code');
+    expect(component.verificationEmail).toBe('ana@example.test');
+    expect(component.verificationCode).toBe('');
+    component.verificationCode = '01234567';
+    component.submitVerifyEmail();
+    const request = http.expectOne('/api/auth/verify-email');
+    expect(request.request.body).toEqual({ email: 'ana@example.test', code: '01234567' });
+    request.flush({ message: 'Confirmed' });
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true, info: 'email-verified' });
+    expect(component.verificationCode).toBe('');
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('requires all four character types at registration and explains email delivery failures', () => {
     const { fixture, http } = bootStorefront('account');
     const component = fixture.componentInstance;
     component.registerForm = {
@@ -195,8 +226,14 @@ describe('StorefrontComponent', () => {
     };
     component.submitRegister();
     http.expectNone('/api/auth/register');
-    expect(component.authError).toContain('8 characters');
-    component.registerForm.password = component.registerForm.confirmPassword = '12345678';
+    expect(component.authError).toContain('8 to 128 characters');
+    for (const invalid of ['abc1234!', 'ABC1234!', 'Abcdefg!', 'Abcd1234', 'Abcd123 ', 'Abc123!', 'Aa1!' + 'b'.repeat(125)]) {
+      component.registerForm.password = component.registerForm.confirmPassword = invalid;
+      component.submitRegister();
+      expect(component.authError).toContain('uppercase');
+      http.expectNone('/api/auth/register');
+    }
+    component.registerForm.password = component.registerForm.confirmPassword = 'Été1234!';
     component.submitRegister();
     http.expectOne('/api/auth/register').flush({ code: 'verification_email_delivery_failed' }, { status: 503, statusText: 'Unavailable' });
     expect(component.authError).toContain('confirmation email could not be sent');
@@ -224,7 +261,9 @@ describe('StorefrontComponent', () => {
     component.profileForm = { name: 'Ana', bio: 'Private profile note', city: 'Brussels', region: 'Brussels-Capital', country: 'Belgium' };
     component.profileSuccess = 'Saved privately';
     component.resetForm = { password: 'private-password', confirmPassword: 'private-password' };
-    component.verificationPassword = 'private-verification-password';
+    component.linkPassword = 'private-link-password';
+    component.verificationEmail = 'private@example.test';
+    component.verificationCode = '01234567';
     component.newsletterEmail = 'ana@example.com';
     component.toast = 'Private account notification';
     component.adminUsers = [{
@@ -245,7 +284,9 @@ describe('StorefrontComponent', () => {
     expect(component.profileForm).toEqual({ name: '', bio: '', city: '', region: '', country: 'Belgium' });
     expect(component.profileSuccess).toBe('');
     expect(component.resetForm).toEqual({ password: '', confirmPassword: '' });
-    expect(component.verificationPassword).toBe('');
+    expect(component.linkPassword).toBe('');
+    expect(component.verificationEmail).toBe('');
+    expect(component.verificationCode).toBe('');
     expect(component.newsletterEmail).toBe('');
     expect(component.toast).toBe('');
     expect(component.adminUsers).toEqual([]);
@@ -1177,7 +1218,7 @@ describe('AuthService', () => {
     service.initialize().subscribe();
     http.expectOne('/api/auth/session').flush({ user: null, csrfToken: 'csrf-old' });
 
-    service.register({ name: 'Ana' }).subscribe();
+    service.register({ name: 'Ana', email: 'ana@example.com' }).subscribe();
     const expired = http.expectOne('/api/auth/register');
     expect(expired.request.headers.get('X-CSRF-Token')).toBe('csrf-old');
     expired.flush(
@@ -1220,7 +1261,7 @@ describe('AuthService', () => {
       user: { id: 7, name: 'Ana', email: 'ana@example.com', role: 'customer', emailVerifiedAt: '2026-09-24' }
     });
     const failures: HttpErrorResponse[] = [];
-    service.register({ name: 'Ana' }).subscribe({ error: (error: HttpErrorResponse) => { failures.push(error); } });
+    service.register({ name: 'Ana', email: 'ana@example.com' }).subscribe({ error: (error: HttpErrorResponse) => { failures.push(error); } });
     http.expectOne('/api/auth/register').flush(
       { error: 'CSRF token expired.', code: 'csrf_invalid' },
       { status: 403, statusText: 'Forbidden' }
@@ -1258,11 +1299,11 @@ describe('AuthService', () => {
     service.initialize().subscribe();
     http.expectOne('/api/auth/session').flush({ user: null, csrfToken: 'csrf-verify' });
 
-    service.verifyEmail('ana@example.com', '12345678', 'Strong-pass1!').subscribe();
+    service.verifyEmail({ email: 'ana@example.com', code: '01234567' }).subscribe();
     const request = http.expectOne('/api/auth/verify-email');
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-verify');
-    expect(request.request.body).toEqual({ email: 'ana@example.com', code: '12345678', password: 'Strong-pass1!' });
+    expect(request.request.body).toEqual({ email: 'ana@example.com', code: '01234567' });
     request.flush({ message: 'Verified.' });
   });
 
