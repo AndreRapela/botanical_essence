@@ -621,7 +621,10 @@
       <a routerLink="/favorites" (click)="closeLayers()"><span aria-hidden="true">05</span>{{ tr('quick.favorites') }}</a>
       <a routerLink="/login" (click)="closeLayers()"><span aria-hidden="true">06</span>{{ tr('nav.profile') }}</a>
     </nav>
-    <div class="drawer-note"><p>{{ tr('menu.note') }}</p><small>{{ tr('menu.country') }}</small></div>
+    <div class="drawer-note">
+      <p>{{ tr('menu.note') }} <em>{{ tr('menu.noteEmphasis') }}</em></p>
+      <small>{{ tr('menu.country') }}</small>
+    </div>
   </div>
 }
 

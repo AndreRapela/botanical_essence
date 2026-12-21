@@ -217,9 +217,29 @@ h2 em { color: var(--green-700); font-style: italic; }
 .mobile-menu nav a:hover { color: var(--green-700); }
 .mobile-menu nav span { color: #796239; font: 500 11px var(--sans); font-variant-numeric: tabular-nums; }
 .mobile-menu :is(a, button):focus-visible { outline: 2px solid var(--green-700); outline-offset: 2px; }
-.drawer-note { background: var(--green-900); color: #fff; padding: 25px; }
-.drawer-note p { font-family: var(--serif); font-size: 22px; line-height: 1.3; }
-.drawer-note small { color: var(--sand-light); font-size: 8px; letter-spacing: .16em; }
+.drawer-note {
+  background:
+    url('/assets/olive-sprig.svg') 105% bottom / 34% 93% no-repeat,
+    linear-gradient(105deg, var(--green-950), var(--green-900) 60%, var(--green-800));
+  border-radius: 6px;
+  color: var(--paper);
+  padding-block: clamp(18px, 5.5vw, 28px);
+  padding-inline: 6% 23%;
+}
+.drawer-note p {
+  font: 400 clamp(17px, 5.25vw, 25px)/1.2 var(--serif);
+  letter-spacing: -.02em;
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+.drawer-note em { color: var(--sand-light); display: block; }
+.drawer-note small {
+  display: block;
+  font: 600 clamp(9px, 2.4vw, 10px)/1.4 var(--sans);
+  letter-spacing: .12em;
+  text-wrap: balance;
+}
+.drawer-note small::before { background: var(--sand); content: ''; display: block; height: 1px; margin-bottom: 12px; width: 32px; }
 .drawer-language { align-items: center; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; padding: 12px 0; }
 .drawer-language > span { color: var(--green-700); font-size: 9px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; }
 .drawer-language .language-switch { border: 0; padding: 0; }
