@@ -26,9 +26,9 @@ final readonly class VerificationEmail
     {
         $hint = $this->localHint();
         return "Botanical Essence\n\nOlá, {$this->name}!\n\nSua conta foi criada. Seu código de confirmação é {$this->code}.\n\n"
-            . "Para ativar a conta, digite o código na página de confirmação.\n{$this->url}\n"
+            . "Digite o código mais recente na página de confirmação.\n{$this->url}\n"
             . ($hint === '' ? '' : "{$hint}\n")
-            . "\nO código vale por 24 horas e só pode ser usado uma vez. Não o compartilhe com ninguém.\n\n"
+            . "\nO código vale por 10 minutos e só pode ser usado uma vez. Não o compartilhe com ninguém.\n\n"
             . "Se você não criou esta conta, ignore este e-mail.";
     }
 
@@ -58,7 +58,7 @@ final readonly class VerificationEmail
   </style>
 </head>
 <body style="margin:0;padding:0;background:#f3efe5">
-  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Sua conta foi criada. Use o código de oito dígitos para confirmar seu e-mail.</div>
+  <div style="display:none;max-height:0;overflow:hidden;mso-hide:all">Sua conta foi criada. Use o código de quatro dígitos para confirmar seu e-mail.</div>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f3efe5">
     <tr><td class="outer" align="center" style="padding:28px 10px">
       <!--[if mso]><table role="presentation" width="560" align="center"><tr><td><![endif]-->
@@ -80,12 +80,12 @@ final readonly class VerificationEmail
           <td class="content" align="center" style="padding:34px 44px 30px">
             <h1 class="title" style="margin:0 0 16px;font:normal 36px/43px Georgia,'Times New Roman',serif;color:#1c2c19">Confirme seu e-mail</h1>
             <p style="margin:0 0 6px;font-size:16px;line-height:24px;overflow-wrap:anywhere;word-break:break-word">Olá, <strong>{$name}</strong>!</p>
-            <p style="margin:0 auto 24px;max-width:390px;font-size:16px;line-height:24px;color:#465340">Sua conta foi criada. Para ativá-la, digite o código abaixo na página de confirmação.</p>
+            <p style="margin:0 auto 24px;max-width:390px;font-size:16px;line-height:24px;color:#465340">Sua conta foi criada. Para ativá-la, digite o código mais recente na página de confirmação.</p>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:390px">
               <tr><td align="center" bgcolor="#faf8f1" style="border:1px solid #e8dfcc;border-radius:10px;padding:20px 4px">
                 <div style="color:#58654a;font:bold 11px/16px Arial,sans-serif;letter-spacing:2px">CÓDIGO DE CONFIRMAÇÃO</div>
                 <div class="code" dir="ltr" style="padding:8px 0 8px 7px;font:bold 38px/48px 'Courier New',monospace;letter-spacing:7px;color:#26361f;white-space:nowrap">{$code}</div>
-                <div style="color:#586454;font-size:14px;line-height:20px">Válido por <strong>24 horas</strong> &nbsp;·&nbsp; Uso único</div>
+                <div style="color:#586454;font-size:14px;line-height:20px">Válido por <strong>10 minutos</strong> &nbsp;·&nbsp; Uso único</div>
               </td></tr>
             </table>
             <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center" style="margin:24px auto 0">

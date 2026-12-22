@@ -325,8 +325,8 @@ export function submitVerifyEmail(this: AuthActionsContext): void {
       this.authError = this.copy('Enter your email address.', 'Saisissez votre adresse e-mail.');
       return;
     }
-    if (!this.resetToken && !/^\d{8}$/.test(this.verificationCode)) {
-      this.authError = this.copy('Enter the eight-digit confirmation code.', 'Saisissez le code de confirmation à huit chiffres.');
+    if (!this.resetToken && !/^\d{4}$/.test(this.verificationCode)) {
+      this.authError = this.copy('Enter the four-digit confirmation code.', 'Saisissez le code de confirmation à quatre chiffres.');
       return;
     }
     const input = this.resetToken

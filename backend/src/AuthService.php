@@ -300,25 +300,23 @@ final class AuthService
                  WHERE user_id = :userId AND (used_at IS NOT NULL OR expires_at <= CURRENT_TIMESTAMP)'
             )->execute([':userId' => $userId]);
 
-            $active = $this->pdo->prepare(
-                'SELECT COUNT(*) FROM email_verification_tokens
-                 WHERE user_id = :userId AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP'
+            // The prefix distinguishes short codes from administrative links in the same table.
+            $previous = $this->pdo->prepare(
+                "SELECT token_hash FROM email_verification_tokens
+                 WHERE user_id = :userId AND token_hash LIKE 'otp:%' ORDER BY id DESC LIMIT 1"
             );
-            $active->execute([':userId' => $userId]);
-            if ((int) $active->fetchColumn() >= 5) {
-                $this->pdo->prepare(
-                    'DELETE FROM email_verification_tokens
-                     WHERE user_id = :userId AND used_at IS NULL ORDER BY expires_at ASC, id ASC LIMIT 1'
-                )->execute([':userId' => $userId]);
-            }
-
-            $code = sprintf('%08d', random_int(0, 99999999));
-            $tokenHash = hash('sha256', $email . '|' . $code);
+            $previous->execute([':userId' => $userId]);
+            $last = $previous->fetchColumn();
+            do {
+                $code = sprintf('%04d', random_int(0, 9999));
+            } while ($last !== false && password_verify($code, substr($last, 4)));
+            $tokenHash = 'otp:' . password_hash($code, PASSWORD_BCRYPT);
             $token = $this->pdo->prepare(
                 'INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
-                 VALUES (:userId, :hash, CURRENT_TIMESTAMP + INTERVAL 24 HOUR)'
+                 VALUES (:userId, :hash, CURRENT_TIMESTAMP + INTERVAL 10 MINUTE)'
             );
             $token->execute([':userId' => $userId, ':hash' => $tokenHash]);
+            $tokenId = (int) $this->pdo->lastInsertId();
             $this->pdo->commit();
         } catch (Throwable $exception) {
             if ($this->pdo->inTransaction()) $this->pdo->rollBack();
@@ -346,6 +344,12 @@ final class AuthService
                 'verification_email_delivery_failed'
             );
         }
+
+        // Keep the previous code if SMTP fails, and never delete a concurrent newer send.
+        $this->pdo->prepare(
+            "DELETE FROM email_verification_tokens
+             WHERE user_id = :userId AND id < :id AND token_hash LIKE 'otp:%'"
+        )->execute([':userId' => $userId, ':id' => $tokenId]);
     }
 
     public function verifyEmail(array $input): void
@@ -357,33 +361,35 @@ final class AuthService
             $email = Validation::email($input);
             $code = is_string($input['code'] ?? null) ? $input['code'] : '';
             $this->limiter->assertAllowed('verify-email-code', $email, 5, 900);
-            if (!preg_match('/^[0-9]{8}$/D', $code)) {
+            if (!preg_match('/^[0-9]{4}$/D', $code)) {
                 throw new HttpException('Código de verificação inválido.', 422);
             }
-            $hash = hash('sha256', $email . '|' . $code);
+            $condition = "user_account.email = :value AND token.token_hash LIKE 'otp:%'";
+            $value = $email;
         } else {
             $plainToken = isset($input['token']) && is_string($input['token']) ? $input['token'] : '';
             if (!preg_match('/^[a-f0-9]{64}$/D', $plainToken)) {
                 throw new HttpException('Link de verificação inválido.', 422);
             }
             $this->limiter->assertAllowed('verify-email-token', hash('sha256', $plainToken), 5, 900);
-            $hash = hash('sha256', $plainToken);
+            $condition = 'token.token_hash = :value';
+            $value = hash('sha256', $plainToken);
         }
         $this->pdo->beginTransaction();
         try {
             $statement = $this->pdo->prepare(
-                'SELECT token.user_id, user_account.email, user_account.password_hash
+                "SELECT token.user_id, token.token_hash, user_account.email, user_account.password_hash
                  FROM email_verification_tokens token
                  INNER JOIN users user_account ON user_account.id = token.user_id
-                 WHERE token.token_hash = :hash
+                 WHERE {$condition}
                    AND token.used_at IS NULL
                    AND token.expires_at > CURRENT_TIMESTAMP
-                   AND user_account.status = \'pending\'
-                 FOR UPDATE'
+                   AND user_account.status = 'pending'
+                 ORDER BY token.id DESC LIMIT 1 FOR UPDATE"
             );
-            $statement->execute([':hash' => $hash]);
+            $statement->execute([':value' => $value]);
             $token = $statement->fetch();
-            if (!$token || ($byCode && $token['email'] !== $email)) {
+            if (!$token || ($byCode && ($token['email'] !== $email || !password_verify($code, substr($token['token_hash'], 4))))) {
                 throw new HttpException('Código ou link de verificação inválido ou expirado.', 422);
             }
             // Administrative email changes still require the current password and a link.

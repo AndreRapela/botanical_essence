@@ -235,20 +235,20 @@ describe('StorefrontComponent', () => {
     const { fixture, http, router } = bootStorefront('account', {}, 'verify');
     const component = fixture.componentInstance;
     component.verificationEmail = 'ana@example.test';
-    component.verificationCode = '1234567';
+    component.verificationCode = '123';
     component.submitVerifyEmail();
-    expect(component.authError).toContain('eight-digit');
+    expect(component.authError).toContain('four-digit');
     http.expectNone('/api/auth/verify-email');
-    component.verificationCode = '12345678';
+    component.verificationCode = '1234';
     component.submitVerifyEmail();
     http.expectOne('/api/auth/verify-email').flush({}, { status: 422, statusText: 'Invalid' });
     expect(component.authError).toContain('code');
     expect(component.verificationEmail).toBe('ana@example.test');
     expect(component.verificationCode).toBe('');
-    component.verificationCode = '01234567';
+    component.verificationCode = '0123';
     component.submitVerifyEmail();
     const request = http.expectOne('/api/auth/verify-email');
-    expect(request.request.body).toEqual({ email: 'ana@example.test', code: '01234567' });
+    expect(request.request.body).toEqual({ email: 'ana@example.test', code: '0123' });
     request.flush({ message: 'Confirmed' });
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true, info: 'email-verified' });
     expect(component.verificationCode).toBe('');
@@ -302,7 +302,7 @@ describe('StorefrontComponent', () => {
     component.resetForm = { password: 'private-password', confirmPassword: 'private-password' };
     component.linkPassword = 'private-link-password';
     component.verificationEmail = 'private@example.test';
-    component.verificationCode = '01234567';
+    component.verificationCode = '0123';
     component.newsletterEmail = 'ana@example.com';
     component.toast = 'Private account notification';
     component.adminUsers = [{
@@ -1338,11 +1338,11 @@ describe('AuthService', () => {
     service.initialize().subscribe();
     http.expectOne('/api/auth/session').flush({ user: null, csrfToken: 'csrf-verify' });
 
-    service.verifyEmail({ email: 'ana@example.com', code: '01234567' }).subscribe();
+    service.verifyEmail({ email: 'ana@example.com', code: '0123' }).subscribe();
     const request = http.expectOne('/api/auth/verify-email');
     expect(request.request.method).toBe('POST');
     expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-verify');
-    expect(request.request.body).toEqual({ email: 'ana@example.com', code: '01234567' });
+    expect(request.request.body).toEqual({ email: 'ana@example.com', code: '0123' });
     request.flush({ message: 'Verified.' });
   });
 

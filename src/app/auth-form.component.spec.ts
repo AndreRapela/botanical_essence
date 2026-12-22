@@ -148,7 +148,10 @@ describe('AuthFormComponent', () => {
     expect(element.textContent).toContain('ana@example.test');
     expect(element.querySelectorAll('input')).toHaveLength(1);
     expect(element.querySelector('input[type="password"]')).toBeNull();
-    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('pattern')).toBe('[0-9]{8}');
+    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('pattern')).toBe('[0-9]{4}');
+    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('maxlength')).toBe('4');
+    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('minlength')).toBe('4');
+    expect(element.querySelector('[name="verificationCode"]')?.getAttribute('placeholder')).toBe('0000');
     expect(element.querySelector('[name="verificationCode"]')?.getAttribute('autocomplete')).toBe('one-time-code');
     (element.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(verified).toHaveBeenCalledOnce();

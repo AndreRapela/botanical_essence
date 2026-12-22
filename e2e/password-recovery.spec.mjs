@@ -45,8 +45,10 @@ test('registration confirms with just the code, then recovery allows a strong ei
   await expect(page.locator('.verification-form [role="status"]')).toContainText('new code');
   const messages = (await readFile(process.env.E2E_MAIL_LOG, 'utf8')).split('\n---\n').filter(entry => entry.includes(`TO: ${email}\n`));
   expect(messages.length).toBe(2);
-  const code = (await latestMail()).match(/código de confirmação é ([0-9]{8})/)?.[1];
+  const code = (await latestMail()).match(/código de confirmação é ([0-9]{4})\./)?.[1];
   expect(Boolean(code)).toBe(true);
+  await expect(page.locator('[name="verificationCode"]')).toHaveAttribute('maxlength', '4');
+  await expect(page.locator('#code-hint')).toContainText('10 minutes');
   await page.locator('[name="verificationCode"]').fill(code);
   const verification = page.waitForRequest('**/api/auth/verify-email');
   await page.locator('.verification-form [type="submit"]').click();

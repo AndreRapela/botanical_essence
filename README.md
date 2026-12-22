@@ -43,7 +43,7 @@ O workflow `quality.yml` executa CI, não deploy. Na consulta de 15/10/2026, a [
 ## O que está implementado
 
 - Catálogo e vendedores carregados da API, com paginação e preços em EUR.
-- Cadastro de cliente ou vendedor, confirmação de e-mail com código de oito dígitos, login, logout e recuperação de senha.
+- Cadastro de cliente ou vendedor, confirmação de e-mail com código de quatro dígitos, login, logout e recuperação de senha.
 - Perfil pessoal editável com histórico de compras e acesso aos próprios anúncios.
 - Qualquer conta de usuário pode criar um perfil vendedor, preparar rascunhos, publicar, editar estoque e arquivar seus produtos.
 - Administração completa de contas, lojas e produtos, além de aprovação/revogação de vendedores, aviso por e-mail de novas lojas e trilha de auditoria.
@@ -130,7 +130,7 @@ Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exa
 
 No cadastro e na redefinição de senha, use de 8 a 128 caracteres, incluindo letra maiúscula, letra minúscula, número e símbolo. A regra é aplicada ao criar uma senha. Contas existentes continuam acessíveis com a senha atual.
 
-O cadastro envia um código aleatório de oito dígitos por e-mail. A tela de confirmação mostra o endereço informado e pede apenas o código. A sessão guarda o endereço por até 24 horas para permitir recarregar a página. O código expira em 24 horas e só pode ser usado uma vez.
+O cadastro envia um código aleatório de quatro dígitos por e-mail. A tela de confirmação mostra o endereço informado e pede apenas o código. A sessão guarda o endereço por até 24 horas para permitir recarregar a página. Apenas o código mais recente pode ser usado, uma única vez, em até 10 minutos. O servidor permite cinco tentativas por endereço a cada 15 minutos.
 
 Após 30 segundos, use **Resend code** para pedir outro código. O servidor também aplica esse intervalo entre envios para a mesma conta. Em outro navegador, informe o e-mail e o código ou entre com a senha da conta pendente para acessar a opção de reenvio. Repetir um cadastro inicial ainda pendente permite receber outro código no endereço original e preserva a senha e o perfil do primeiro cadastro. Caso tenha esquecido essa senha, use **Forgot password?** após confirmar o e-mail. Contas já confirmadas não recebem outro código. Alterações de e-mail feitas pela administração continuam exigindo a senha atual.
 

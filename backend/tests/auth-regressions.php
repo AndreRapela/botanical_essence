@@ -38,20 +38,22 @@ function authRegressionDatabase(): ?PDO
 }
 
 return [
-    'verification mail includes the brand, escapes names and preserves all eight digits' => static function (): void {
+    'verification mail includes the brand, escapes names and preserves all four digits' => static function (): void {
         $url = 'https://shop.example.test/verify-email';
-        $message = new VerificationEmail('André & <b>Ana</b>', '01234567', $url);
+        $message = new VerificationEmail('André & <b>Ana</b>', '0123', $url);
         $html = $message->html();
         assertTrueValue(str_contains($html, 'André &amp; &lt;b&gt;Ana&lt;/b&gt;'));
         assertTrueValue(str_contains($html, 'BOTANICAL ESSENCE'));
         assertTrueValue(str_contains($html, 'src="cid:' . VerificationEmail::LOGO_CID . '"'));
         assertTrueValue(is_readable(dirname(__DIR__) . '/resources/logo-botanical-crest.png'));
         assertTrueValue(str_contains($html, 'href="' . $url . '"'));
-        assertTrueValue(str_contains($html, '>01234567<'));
-        assertTrueValue(str_contains($message->text(), '01234567'));
+        assertTrueValue(str_contains($html, '>0123<'));
+        assertTrueValue(str_contains($message->text(), '0123'));
+        assertTrueValue(str_contains($html, 'quatro dígitos') && str_contains($html, '10 minutos'));
+        assertTrueValue(str_contains($message->text(), '10 minutos'));
         assertTrueValue(str_contains($message->text(), $url));
         assertTrueValue(!str_contains($html, 'no computador'));
-        $local = new VerificationEmail('Ana', '01234567', 'http://localhost:4300/verify-email');
+        $local = new VerificationEmail('Ana', '0123', 'http://localhost:4300/verify-email');
         assertTrueValue(str_contains($local->html(), 'no computador'));
         assertTrueValue(str_contains($local->text(), 'no computador'));
     },
@@ -155,12 +157,13 @@ return [
         assertHttpException(static fn () => $service->register([...$registration, 'password' => '12345678']), 422, 'password');
         $service->register($registration);
         assertSameValue(1, count($mailer->messages));
-        assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[0]['text'], $matches));
+        assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{4})\./', $mailer->messages[0]['text'], $matches));
+        assertSameValue(600, (int) $pdo->query('SELECT TIMESTAMPDIFF(SECOND, created_at, expires_at) FROM email_verification_tokens')->fetchColumn());
         assertSameValue(VerificationEmail::SUBJECT, $mailer->messages[0]['subject']);
         assertTrueValue(str_contains($mailer->messages[0]['html'], '>' . $matches[1] . '<'));
         assertTrueValue(!str_contains($mailer->messages[0]['text'], 'senha'));
         $input = ['email' => 'ana@example.test', 'code' => $matches[1]];
-        $wrong = $matches[1] === '00000000' ? '00000001' : '00000000';
+        $wrong = $matches[1] === '0000' ? '0001' : '0000';
         assertHttpException(static fn () => $service->verifyEmail([...$input, 'email' => 'different@example.test']), 422);
         assertHttpException(static fn () => $service->verifyEmail([...$input, 'code' => $wrong]), 422);
         assertHttpException(static fn () => $service->verifyEmail([...$input, 'token' => str_repeat('a', 64)]), 422);
@@ -169,6 +172,27 @@ return [
         assertSameValue('active', $pdo->query('SELECT status FROM users')->fetchColumn());
         assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
         assertHttpException(static fn () => $service->verifyEmail($input), 422);
+    },
+    'verification preserves leading zeroes and limits retries even across new sessions' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $service = new AuthService($pdo, new RegistrationTestMailer(), new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        $pdo->exec("INSERT INTO users (id, name, email, password_hash, role, status) VALUES
+            (1, 'First User', 'first@example.test', 'original', 'customer', 'pending'),
+            (2, 'Other User', 'other@example.test', 'original', 'customer', 'pending')");
+        $insert = $pdo->prepare('INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP + INTERVAL 10 MINUTE)');
+        foreach ([1, 2] as $id) $insert->execute([$id, 'otp:' . password_hash('0123', PASSWORD_BCRYPT)]);
+        foreach (['123', '00000123', '01a3', 123] as $invalid) {
+            assertHttpException(static fn () => $service->verifyEmail(['email' => 'first@example.test', 'code' => $invalid]), 422);
+        }
+        $service->verifyEmail(['email' => 'first@example.test', 'code' => '0123']);
+        for ($i = 0; $i < 5; $i++) {
+            assertHttpException(static fn () => $service->verifyEmail(['email' => 'other@example.test', 'code' => '9999']), 422);
+        }
+        $other = new AuthService($pdo, new RegistrationTestMailer(), new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        assertHttpException(static fn () => $other->verifyEmail(['email' => 'other@example.test', 'code' => '0123']), 429);
+        assertSameValue('pending', $pdo->query('SELECT status FROM users WHERE id = 2')->fetchColumn());
     },
     'confirmation rejects expired codes and still protects administrative links with the current password' => static function (): void {
         $pdo = authRegressionDatabase();
@@ -182,8 +206,8 @@ return [
         $token = bin2hex(random_bytes(32));
         $pdo->prepare('INSERT INTO email_verification_tokens (user_id, token_hash, expires_at)
             VALUES (1, :expired, CURRENT_TIMESTAMP - INTERVAL 1 SECOND), (1, :link, CURRENT_TIMESTAMP + INTERVAL 1 HOUR)')
-            ->execute([':expired' => hash('sha256', $email . '|01234567'), ':link' => hash('sha256', $token)]);
-        assertHttpException(static fn () => $service->verifyEmail(['email' => $email, 'code' => '01234567']), 422);
+            ->execute([':expired' => 'otp:' . password_hash('0123', PASSWORD_BCRYPT), ':link' => hash('sha256', $token)]);
+        assertHttpException(static fn () => $service->verifyEmail(['email' => $email, 'code' => '0123']), 422);
         assertHttpException(static fn () => $service->verifyEmail(['token' => $token]), 422);
         assertHttpException(static fn () => $service->verifyEmail(['token' => $token, 'password' => 'wrong']), 422);
         assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());
@@ -209,6 +233,10 @@ return [
         $retry->register($input);
         assertSameValue(1, count($mailer->messages));
         assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+        $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 31 SECOND');
+        assertHttpException(static fn () => $service->register($input), 503);
+        assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{4})\./', $mailer->messages[0]['text'], $sent));
+        $retry->verifyEmail(['email' => $input['email'], 'code' => $sent[1]]);
     },
     'verification resend respects the session, account cooldown and pending status' => static function (): void {
         $pdo = authRegressionDatabase();
@@ -248,7 +276,11 @@ return [
             $_SESSION = $original;
             SessionManager::delayRegistrationResend(0);
             assertHttpException(static fn () => $service->resendVerification($input), 429);
-            assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[2]['text'], $matches));
+            assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{4})\./', $mailer->messages[2]['text'], $matches));
+            assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{4})\./', $mailer->messages[1]['text'], $old));
+            assertTrueValue($old[1] !== $matches[1]);
+            assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+            assertHttpException(static fn () => $service->verifyEmail($input + ['code' => $old[1]]), 422);
             $service->verifyEmail($input + ['code' => $matches[1]]);
             SessionManager::delayRegistrationResend(0);
             $service->resendVerification($input);

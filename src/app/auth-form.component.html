@@ -124,7 +124,7 @@
           </label>
         } @else {
           @if (emailPrefilled && !editingEmail) {
-            <p class="verification-recipient">{{ copy('Enter the eight-digit code sent to', 'Saisissez le code à huit chiffres envoyé à') }}
+            <p class="verification-recipient">{{ copy('Enter the four-digit code sent to', 'Saisissez le code à quatre chiffres envoyé à') }}
               <strong>{{ verificationEmail }}</strong>
               <button class="recovery-link" type="button" [disabled]="authLoading" (click)="changeVerificationEmail()">{{ copy('Use another email', 'Utiliser une autre adresse') }}</button>
             </p>
@@ -137,11 +137,11 @@
           }
           <label class="field">
             <span>{{ copy('Confirmation code', 'Code de confirmation') }}</span>
-            <input name="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" required minlength="8"
-              maxlength="8" pattern="[0-9]{8}" aria-describedby="code-hint" [readOnly]="authLoading" placeholder="00000000"
+            <input name="verificationCode" type="text" inputmode="numeric" autocomplete="one-time-code" required minlength="4"
+              maxlength="4" pattern="[0-9]{4}" aria-describedby="code-hint" [readOnly]="authLoading" placeholder="0000"
               [ngModel]="verificationCode" (ngModelChange)="verificationCodeChange.emit($event)">
           </label>
-          <p id="code-hint" class="password-hint">{{ copy('The code is valid for 24 hours.', 'Le code est valable 24 heures.') }}</p>
+          <p id="code-hint" class="password-hint">{{ copy('Use the latest four-digit code. It expires in 10 minutes.', 'Utilisez le dernier code à quatre chiffres. Il expire dans 10 minutes.') }}</p>
         }
         <button class="button button-green submit-button" type="submit" [disabled]="authLoading">
           {{ authLoading && !resending ? copy('Confirming…', 'Confirmation…') : copy('Confirm my email', 'Confirmer mon e-mail') }} <span>→</span>
