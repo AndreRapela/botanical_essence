@@ -297,8 +297,8 @@ export function resendVerification(this: AuthActionsContext): void {
     })).subscribe({
       next: () => {
         this.authSuccess = this.copy(
-          'If your account is pending and the details match, check your inbox and spam folder for a new code.',
-          'Si votre compte est en attente et que les informations correspondent, consultez votre boîte de réception et vos indésirables pour trouver le nouveau code.'
+          'If your signup is still pending, check your inbox and spam folder for a new code.',
+          'Si votre inscription est en attente, recherchez le nouveau code dans votre boîte de réception et vos indésirables.'
         );
       },
       error: (error: HttpErrorResponse) => {

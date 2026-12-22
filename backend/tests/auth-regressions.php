@@ -234,22 +234,58 @@ return [
             assertTrueValue(SessionManager::registrationResendAfter() > 0);
 
             $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 30 SECOND');
-            $service->register([...$signup, 'password' => 'Wrong123!']);
+            $before = $pdo->query('SELECT * FROM users')->fetch();
+            $service->register([...$signup, 'name' => 'Another Name', 'password' => 'Different123!']);
+            assertSameValue(2, count($mailer->messages));
+            assertSameValue($input['email'], $mailer->messages[1]['recipient']);
+            assertSameValue($before, $pdo->query('SELECT * FROM users')->fetch());
+            assertHttpException(static fn () => $service->resendVerification($input), 429);
+            $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 30 SECOND');
             SessionManager::delayRegistrationResend(0);
             $service->resendVerification($input);
-            assertSameValue(1, count($mailer->messages));
+            assertSameValue(3, count($mailer->messages));
+            assertSameValue($before, $pdo->query('SELECT * FROM users')->fetch());
             $_SESSION = $original;
             SessionManager::delayRegistrationResend(0);
-            $service->resendVerification($input);
-            assertSameValue(2, count($mailer->messages));
             assertHttpException(static fn () => $service->resendVerification($input), 429);
-            assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[1]['text'], $matches));
+            assertTrueValue((bool) preg_match('/código de confirmação é ([0-9]{8})/', $mailer->messages[2]['text'], $matches));
             $service->verifyEmail($input + ['code' => $matches[1]]);
             SessionManager::delayRegistrationResend(0);
             $service->resendVerification($input);
             $service->register($signup);
-            assertSameValue(2, count($mailer->messages));
+            assertSameValue(3, count($mailer->messages));
+            assertSameValue($before['password_hash'], $pdo->query('SELECT password_hash FROM users')->fetchColumn());
             assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+        } finally {
+            $_SESSION = $previous;
+        }
+    },
+    'repeating an initial signup sends a code only to the original address and protects other account states' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if ($pdo === null) return;
+        $previous = $_SESSION ?? [];
+        try {
+            $_SESSION = [];
+            $pdo->exec("INSERT INTO users (name, email, password_hash, role, status, auth_version, is_demo) VALUES
+                ('Original', 'initial@example.test', 'original', 'seller', 'pending', 1, FALSE),
+                ('Changed', 'changed@example.test', 'original', 'customer', 'pending', 2, FALSE),
+                ('Disabled', 'disabled@example.test', 'original', 'customer', 'disabled', 1, FALSE),
+                ('Admin', 'admin@example.test', 'original', 'admin', 'pending', 1, FALSE)");
+            $before = $pdo->query('SELECT * FROM users ORDER BY id')->fetchAll();
+            $mailer = new RegistrationTestMailer();
+            $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+            foreach (['changed', 'disabled', 'admin', 'initial'] as $name) {
+                $input = ['email' => $name . '@example.test'];
+                $service->register($input + ['name' => 'New', 'password' => 'Different123!', 'role' => 'customer', 'acceptTerms' => true]);
+                SessionManager::delayRegistrationResend(0);
+                if ($name !== 'initial') $service->resendVerification($input);
+            }
+            assertSameValue(['initial@example.test'], array_column($mailer->messages, 'recipient'));
+            assertSameValue($before, $pdo->query('SELECT * FROM users ORDER BY id')->fetchAll());
+            $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 31 SECOND');
+            $pdo->exec("UPDATE users SET auth_version = auth_version + 1 WHERE email = 'initial@example.test'");
+            $service->resendVerification($input);
+            assertSameValue(1, count($mailer->messages));
         } finally {
             $_SESSION = $previous;
         }

@@ -249,7 +249,7 @@ final class SessionManager
 
     public static function rememberRegistration(string $email, int $retryAfter = 0, ?int $userId = null, ?int $authVersion = null): void
     {
-        // The displayed address alone is never proof of the registration password.
+        // Only an eligible registration or pending login supplies a resend grant.
         $_SESSION['registration'] = [
             'email' => $email, 'expires' => time() + 86400, 'resendAt' => time() + $retryAfter,
             'userId' => $userId, 'authVersion' => $authVersion,

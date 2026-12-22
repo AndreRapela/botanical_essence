@@ -385,7 +385,10 @@ export class StorefrontComponent {
         } else if (this.authMode === 'login' && info === 'password-reset') {
           this.authSuccess = this.copy('Password changed. You can sign in now.', 'Mot de passe modifié. Vous pouvez vous connecter.');
         } else if (this.authMode === 'login' && info === 'email-verified') {
-          this.authSuccess = this.copy('Email confirmed. You can sign in now.', 'E-mail confirmé. Vous pouvez vous connecter.');
+          this.authSuccess = this.copy(
+            'Email confirmed. Sign in with the password from your first signup or select “Forgot password?”.',
+            'E-mail confirmé. Utilisez le mot de passe de votre première inscription ou sélectionnez « Mot de passe oublié ? ».'
+          );
         }
       }
       this.applyLanguage(this.currentLanguage);

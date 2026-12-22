@@ -171,14 +171,20 @@ final class AuthService
         // Calculated before the lookup so existing and new accounts have a comparable password-processing cost.
         $passwordHash = $this->hashPassword($password);
 
-        $existing = $this->pdo->prepare('SELECT id, password_hash, status, auth_version FROM users WHERE email = :email LIMIT 1');
+        $existing = $this->pdo->prepare(
+            'SELECT id, password_hash, status, auth_version, role, is_demo, email_verified_at
+             FROM users WHERE email = :email LIMIT 1'
+        );
         $existing->execute([':email' => $email]);
         $existingUser = $existing->fetch();
         if ($existingUser) {
-            // Public registration must never edit an existing identity or its store.
-            // A pending account can be an established account awaiting an admin email change.
+            // A fresh signup can receive another code at its original address. Never
+            // replace its password or profile. Administrative changes bump auth_version.
+            $initialSignup = (int) $existingUser['auth_version'] === 1
+                && $existingUser['email_verified_at'] === null && !(bool) $existingUser['is_demo']
+                && in_array($existingUser['role'], ['customer', 'seller'], true);
             $canResend = $existingUser['status'] === 'pending'
-                && password_verify($password, (string) $existingUser['password_hash']);
+                && ($initialSignup || password_verify($password, (string) $existingUser['password_hash']));
             if ($canResend) {
                 $this->issueVerification((int) $existingUser['id'], $email, (int) $existingUser['auth_version'], $existingUser['password_hash']);
             }
