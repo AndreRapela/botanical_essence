@@ -123,7 +123,15 @@ export class AuthService implements OnDestroy {
   register(input: Record<string, unknown> & { email: string }): Observable<ActionResponse> {
     const email = input.email;
     return this.postWithCsrf<ActionResponse>('/api/auth/register', input).pipe(
-      tap(response => this.rememberRegistration(email, response.resendAfter))
+      tap({
+        next: response => this.rememberRegistration(email, response.resendAfter),
+        error: (error: HttpErrorResponse) => {
+          if (error.status === 409 && error.error?.code === 'account_exists') {
+            const details = error.error.details;
+            this.rememberRegistration(details?.canVerify === true ? email : null, details?.resendAfter);
+          }
+        }
+      })
     );
   }
 

@@ -185,11 +185,19 @@ final class AuthService
                 && in_array($existingUser['role'], ['customer', 'seller'], true);
             $canResend = $existingUser['status'] === 'pending'
                 && ($initialSignup || password_verify($password, (string) $existingUser['password_hash']));
+            SessionManager::clearRegistration();
             if ($canResend) {
-                $this->issueVerification((int) $existingUser['id'], $email, (int) $existingUser['auth_version'], $existingUser['password_hash']);
+                $id = (int) $existingUser['id'];
+                $version = (int) $existingUser['auth_version'];
+                try {
+                    $this->issueVerification($id, $email, $version, $existingUser['password_hash']);
+                } catch (HttpException $exception) {
+                    if ($exception->errorCode !== 'verification_email_delivery_failed') throw $exception;
+                    SessionManager::rememberRegistration($email, 0, $id, $version);
+                    return ['created' => false, 'deliveryFailed' => true, 'developmentVerificationUrl' => null];
+                }
+                SessionManager::rememberRegistration($email, $this->verificationWait($id), $id, $version);
             }
-            SessionManager::rememberRegistration($email, self::RESEND_INTERVAL,
-                $canResend ? (int) $existingUser['id'] : null, $canResend ? (int) $existingUser['auth_version'] : null);
             return ['created' => false, 'developmentVerificationUrl' => null];
         }
 
@@ -226,8 +234,11 @@ final class AuthService
                 $this->pdo->rollBack();
             }
             if ((string) $exception->getCode() === '23000') {
-                SessionManager::rememberRegistration($email, self::RESEND_INTERVAL);
-                return ['created' => false, 'developmentVerificationUrl' => null];
+                $existing->execute([':email' => $email]);
+                if ($existing->fetch()) {
+                    SessionManager::clearRegistration();
+                    return ['created' => false, 'developmentVerificationUrl' => null];
+                }
             }
             throw $exception;
         } catch (Throwable $exception) {
@@ -287,7 +298,7 @@ final class AuthService
                 $this->pdo->commit();
                 return;
             }
-            // Serialize requests from different sessions. Duplicate signup keeps its generic response.
+            // Serialize requests from different sessions without replacing a recently sent code.
             $wait = $this->verificationWait($userId);
             if ($wait > 0) {
                 $this->pdo->commit();

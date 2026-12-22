@@ -48,7 +48,7 @@ O workflow `quality.yml` executa CI, não deploy. Na consulta de 15/10/2026, a [
 - Qualquer conta de usuário pode criar um perfil vendedor, preparar rascunhos, publicar, editar estoque e arquivar seus produtos.
 - Administração completa de contas, lojas e produtos, além de aprovação/revogação de vendedores, aviso por e-mail de novas lojas e trilha de auditoria.
 - Sessão no servidor com cookie `HttpOnly`/`SameSite`, rotação, validade ociosa/absoluta, CSRF com recuperação automática e limitação de tentativas.
-- Senhas com Argon2id, rehash automático, respostas anti-enumeração e limites separados por IP, conta e combinação conta/IP.
+- Senhas com Argon2id, rehash automático e limites separados por IP, conta e combinação conta/IP. O cadastro informa se o e-mail já existe. A recuperação de senha mantém a mesma resposta para endereços conhecidos e desconhecidos.
 - JSON e campos validados de forma estrita, inclusive objetos internos do checkout; propriedades inesperadas são rejeitadas.
 - Carrinho e favoritos locais reconciliados com preço e estoque atuais do servidor.
 - Página de checkout com endereço europeu, cálculo estimativo de frete bpost no servidor e total em EUR. Cartão, Bancontact e débito direto SEPA dependem da configuração da conta Stripe.
@@ -128,11 +128,13 @@ Em `staging` e produção, configure `APP_ENV`, `APP_URL` com HTTPS, origens exa
 
 `ENABLE_DEMO_ACCOUNTS=true` deve ser usado somente com `APP_ENV=development`. A API exige as duas condições; em produção, os endpoints de acesso rápido ficam indisponíveis e as contas demo são desativadas pela inicialização.
 
-No cadastro e na redefinição de senha, use de 8 a 128 caracteres, incluindo letra maiúscula, letra minúscula, número e símbolo. A regra é aplicada ao criar uma senha. Contas existentes continuam acessíveis com a senha atual.
+No cadastro e na redefinição de senha, use pelo menos 8 caracteres, incluindo letra maiúscula, letra minúscula, número e símbolo. A regra é aplicada ao criar uma senha. Contas existentes continuam acessíveis com a senha atual.
 
 O cadastro envia um código aleatório de quatro dígitos por e-mail. A tela de confirmação mostra o endereço informado e pede apenas o código. A sessão guarda o endereço por até 24 horas para permitir recarregar a página. Apenas o código mais recente pode ser usado, uma única vez, em até 10 minutos. O servidor permite cinco tentativas por endereço a cada 15 minutos.
 
-Após 30 segundos, use **Resend code** para pedir outro código. O servidor também aplica esse intervalo entre envios para a mesma conta. Em outro navegador, informe o e-mail e o código ou entre com a senha da conta pendente para acessar a opção de reenvio. Repetir um cadastro inicial ainda pendente permite receber outro código no endereço original e preserva a senha e o perfil do primeiro cadastro. Caso tenha esquecido essa senha, use **Forgot password?** após confirmar o e-mail. Contas já confirmadas não recebem outro código. Alterações de e-mail feitas pela administração continuam exigindo a senha atual.
+Se o e-mail já estiver cadastrado, o site abre o login com uma mensagem de erro, o endereço preenchido e a senha em branco. O cadastro original é preservado. Contas já confirmadas não recebem outro código. Se a confirmação inicial ainda estiver pendente, o site oferece **Enter or resend code** no aviso e pode enviar outro código para o endereço original.
+
+Após 30 segundos, use **Resend code** para pedir outro código. O servidor também aplica esse intervalo entre envios para a mesma conta. Em outro navegador, informe o e-mail e o código ou entre com a senha da conta pendente para acessar a opção de reenvio. Caso tenha esquecido essa senha, use **Forgot password?** após confirmar o e-mail. Alterações de e-mail feitas pela administração continuam exigindo a senha atual.
 
 Em [Entrar](http://localhost:4300/login) ou no cadastro, selecione **Forgot password?** e informe o e-mail de uma conta ativa e confirmada. A resposta é a mesma para endereços cadastrados e desconhecidos. O link enviado por e-mail vale por 30 minutos e carrega o token no fragmento da URL. Ao salvar a nova senha, o sistema invalida os outros links de recuperação e as sessões anteriores da conta. Para enviar e-mails reais, configure SMTP e `MAIL_FROM` no ambiente privado.
 
@@ -206,7 +208,7 @@ Todas as rotas `POST` exigem o token recebido em `GET /api/auth/session` no head
 | GET | `/api/auth/session` | Usuário atual, token CSRF e endereço de cadastro pendente na sessão, quando disponível |
 | GET | `/api/auth/demo-accounts` | Lista acessos rápidos somente quando a demonstração local está habilitada |
 | POST | `/api/auth/demo-login` | Inicia sessão demo por papel, sem expor credenciais |
-| POST | `/api/auth/register` | Cadastro e envio de confirmação |
+| POST | `/api/auth/register` | Cadastro e envio de confirmação (202) ou e-mail já cadastrado (409, `account_exists`) |
 | POST | `/api/auth/verify-email` | Confirma o cadastro com e-mail e código de uso único. Para links de alteração de e-mail, recebe o token e a senha atual |
 | POST | `/api/auth/login` | Autenticação |
 | POST | `/api/auth/logout` | Encerramento da sessão |

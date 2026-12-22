@@ -382,6 +382,17 @@ export class StorefrontComponent {
         const info = this.router.currentNavigation()?.extras.info;
         if (this.authMode === 'forgot' && info && typeof info === 'object' && 'recoveryEmail' in info && typeof info.recoveryEmail === 'string') {
           this.forgotEmail = info.recoveryEmail;
+        } else if (this.authMode === 'login' && info && typeof info === 'object' && 'existingEmail' in info && typeof info.existingEmail === 'string') {
+          this.loginForm = { email: info.existingEmail, password: '' };
+          this.verificationEmail = 'canVerify' in info && info.canVerify === true ? info.existingEmail : '';
+          this.authError = this.copy('An account already exists with this email.', 'Un compte existe déjà avec cette adresse e-mail.');
+          if (!this.verificationEmail) {
+            this.authError += this.copy(' Sign in or reset your password.', ' Connectez-vous ou réinitialisez votre mot de passe.');
+          } else if ('deliveryFailed' in info && info.deliveryFailed === true) {
+            this.authError += this.copy(' We couldn’t send the code. Request another one.', ' L’envoi du code a échoué. Demandez un nouveau code.');
+          } else {
+            this.authError += this.copy(' Confirm your email to sign in.', ' Confirmez votre adresse e-mail pour vous connecter.');
+          }
         } else if (this.authMode === 'login' && info === 'password-reset') {
           this.authSuccess = this.copy('Password changed. You can sign in now.', 'Mot de passe modifié. Vous pouvez vous connecter.');
         } else if (this.authMode === 'login' && info === 'email-verified') {

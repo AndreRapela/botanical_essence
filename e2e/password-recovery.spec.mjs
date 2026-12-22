@@ -9,16 +9,22 @@ test('registration confirms with just the code, then recovery allows a strong ei
   const email = `recovery-${randomUUID()}@example.test`;
   const password = 'Aa1!' + randomUUID();
   const newPassword = 'Bb2!' + randomUUID().slice(0, 4);
-  const latestMail = async () => (await readFile(process.env.E2E_MAIL_LOG, 'utf8'))
-    .split('\n---\n').findLast((entry) => entry.includes(`TO: ${email}\n`)) ?? '';
+  const mailbox = async () => (await readFile(process.env.E2E_MAIL_LOG, 'utf8'))
+    .split('\n---\n').filter(entry => entry.includes(`TO: ${email}\n`));
+  const latestMail = async () => (await mailbox()).at(-1) ?? '';
+  const signup = async (candidate) => {
+    await page.goto('/create-account');
+    await expect(page.locator('#register-hint')).toContainText('at least 8 characters');
+    await expect(page.locator('#register-hint')).not.toContainText('128');
+    await page.locator('[name="registerName"]').fill('Recovery Test');
+    await page.locator('[name="registerEmail"]').fill(email);
+    await page.locator('[name="registerPassword"]').fill(candidate);
+    await page.locator('[name="confirmPassword"]').fill(candidate);
+    await page.locator('[name="acceptTerms"]').check();
+    await page.locator('.register-form [type="submit"]').click();
+  };
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/create-account');
-  await page.locator('[name="registerName"]').fill('Recovery Test');
-  await page.locator('[name="registerEmail"]').fill(email);
-  await page.locator('[name="registerPassword"]').fill(password);
-  await page.locator('[name="confirmPassword"]').fill(password);
-  await page.locator('[name="acceptTerms"]').check();
-  await page.locator('.register-form [type="submit"]').click();
+  await signup(password);
   await expect(page).toHaveURL('/verify-email');
   await expect(page.locator('.verification-recipient strong')).toHaveText(email);
   await expect(page.locator('.verification-form input')).toHaveCount(1);
@@ -43,8 +49,7 @@ test('registration confirms with just the code, then recovery allows a strong ei
   expect((await resent).status()).toBe(202);
   await expect(resend).toBeDisabled();
   await expect(page.locator('.verification-form [role="status"]')).toContainText('new code');
-  const messages = (await readFile(process.env.E2E_MAIL_LOG, 'utf8')).split('\n---\n').filter(entry => entry.includes(`TO: ${email}\n`));
-  expect(messages.length).toBe(2);
+  expect(await mailbox()).toHaveLength(2);
   const code = (await latestMail()).match(/código de confirmação é ([0-9]{4})\./)?.[1];
   expect(Boolean(code)).toBe(true);
   await expect(page.locator('[name="verificationCode"]')).toHaveAttribute('maxlength', '4');
@@ -58,7 +63,15 @@ test('registration confirms with just the code, then recovery allows a strong ei
   const session = await (await page.request.get('/api/auth/session')).json();
   expect(session.registrationEmail).toBeNull();
 
-  await page.locator('[name="loginEmail"]').fill(email);
+  const duplicate = page.waitForResponse('**/api/auth/register');
+  await signup(newPassword);
+  expect((await duplicate).status()).toBe(409);
+  await expect(page).toHaveURL('/login');
+  await expect(page.locator('.auth-form [role="alert"]')).toContainText('already exists');
+  await expect(page.locator('[name="loginEmail"]')).toHaveValue(email);
+  await expect(page.locator('[name="loginPassword"]')).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'Enter or resend code' })).toHaveCount(0);
+  expect(await mailbox()).toHaveLength(2);
   const forgot = page.getByRole('button', { name: 'Forgot password?' });
   await expect(forgot).toHaveCSS('border-top-width', '0px');
   await expect(forgot).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -71,6 +84,8 @@ test('registration confirms with just the code, then recovery allows a strong ei
   const link = (await latestMail()).split('\n').find((line) => line.startsWith(`${baseURL}/reset-password#token=`));
   expect(Boolean(link)).toBe(true);
   await page.goto(link);
+  await expect(page.locator('#reset-hint')).toContainText('at least 8 characters');
+  await expect(page.locator('#reset-hint')).not.toContainText('128');
   await page.locator('[name="resetPassword"]').fill(newPassword);
   await page.locator('[name="resetConfirmPassword"]').fill(newPassword);
   await page.getByRole('button', { name: 'Save new password' }).click();

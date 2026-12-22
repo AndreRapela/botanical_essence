@@ -1,6 +1,6 @@
 export const passwordRequirements = {
-  en: 'Use 8 to 128 characters with at least one uppercase letter, one lowercase letter, one number and one symbol.',
-  fr: 'Utilisez de 8 à 128 caractères avec au moins une majuscule, une minuscule, un chiffre et un symbole.'
+  en: 'Use at least 8 characters, including an uppercase letter, a lowercase letter, a number and a symbol.',
+  fr: 'Utilisez au moins 8 caractères, dont une majuscule, une minuscule, un chiffre et un symbole.'
 };
 
 export function isValidNewPassword(password: string): boolean {

@@ -208,6 +208,16 @@ export function submitRegister(this: AuthActionsContext): void {
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;
+        if (error.status === 409 && error.error?.code === 'account_exists') {
+          this.registerForm.password = this.registerForm.confirmPassword = '';
+          this.showPassword = false;
+          const details = error.error.details;
+          void this.router.navigateByUrl('/login', {
+            replaceUrl: true,
+            info: { existingEmail: registration.email, canVerify: details?.canVerify === true, deliveryFailed: details?.deliveryFailed === true }
+          });
+          return;
+        }
         this.authError = error.error?.code === 'verification_email_delivery_failed'
           ? this.copy(
               'Your account is saved but still pending because the confirmation email could not be sent. Retry with the same email and password to request another message.',

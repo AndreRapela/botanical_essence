@@ -54,7 +54,7 @@ final class Validation
             && preg_match('/[\p{P}\p{S}]/u', $password);
 
         if (!$valid) {
-            $message = 'Use de 8 a 128 caracteres com letra maiúscula, letra minúscula, número e símbolo.';
+            $message = 'Use pelo menos 8 caracteres, incluindo uma letra maiúscula, uma minúscula, um número e um símbolo.';
             throw new HttpException($message, 422, [$field => $message]);
         }
         return $password;

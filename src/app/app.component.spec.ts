@@ -192,6 +192,64 @@ describe('StorefrontComponent', () => {
     fixture.destroy();
   });
 
+  it.each([
+    { canVerify: false, deliveryFailed: false, message: 'Sign in or reset your password' },
+    { canVerify: true, deliveryFailed: false, message: 'Confirm your email' },
+    { canVerify: true, deliveryFailed: true, message: 'couldn’t send the code' }
+  ])('moves a duplicate signup to login with the right next step ($message)', ({ canVerify, deliveryFailed, message }) => {
+    const { fixture, http, router } = bootStorefront('account', {}, 'register');
+    const component = fixture.componentInstance;
+    const email = 'Ana@example.test';
+    Object.assign(component.registerForm, {
+      name: 'Ana Silva', email, password: 'Abc1234!', confirmPassword: 'Abc1234!', acceptTerms: true
+    });
+    component.showPassword = true;
+    component.submitRegister();
+    component.registerForm.email = 'edited@example.test';
+    const resendAfter = canVerify && !deliveryFailed ? 22 : 0;
+    http.expectOne('/api/auth/register').flush(
+      { code: 'account_exists', details: { canVerify, deliveryFailed, resendAfter } },
+      { status: 409, statusText: 'Conflict' }
+    );
+    const info = { existingEmail: email, canVerify, deliveryFailed };
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true, info });
+    expect(component.registerForm.password).toBe('');
+    expect(component.registerForm.confirmPassword).toBe('');
+    expect(component.showPassword).toBe(false);
+    component.auth.initialize().subscribe(session => expect(session.registrationEmail).toBe(canVerify ? email.toLowerCase() : null));
+    expect(component.auth.resendAvailableAt() > Date.now()).toBe(resendAfter > 0);
+    http.verify();
+    fixture.destroy();
+    TestBed.resetTestingModule();
+    const login = bootStorefront('account', {}, 'login', info);
+    const alert = login.fixture.nativeElement.querySelector('.auth-form [role="alert"]');
+    expect(alert.textContent).toContain('already exists');
+    expect(alert.textContent).toContain(message);
+    expect(login.fixture.componentInstance.loginForm).toEqual({ email, password: '' });
+    const verify = alert.querySelector('button');
+    expect(Boolean(verify)).toBe(canVerify);
+    if (canVerify) {
+      verify.click();
+      expect(login.router.navigateByUrl).toHaveBeenCalledWith('/verify-email');
+    }
+    login.http.verify();
+    login.fixture.destroy();
+  });
+
+  it('does not treat unrelated conflicts as duplicate accounts', () => {
+    const { fixture, http, router } = bootStorefront('account', {}, 'register');
+    const component = fixture.componentInstance;
+    Object.assign(component.registerForm, {
+      name: 'Ana Silva', email: 'ana@example.test', password: 'Abc1234!', confirmPassword: 'Abc1234!', acceptTerms: true
+    });
+    component.submitRegister();
+    http.expectOne('/api/auth/register').flush({ code: 'other_conflict' }, { status: 409, statusText: 'Conflict' });
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(component.authError).not.toContain('already exists');
+    http.verify();
+    fixture.destroy();
+  });
+
   it('returns a pending login to confirmation without caching the password', () => {
     const { fixture, http, router } = bootStorefront('account');
     const component = fixture.componentInstance;
@@ -265,7 +323,8 @@ describe('StorefrontComponent', () => {
     };
     component.submitRegister();
     http.expectNone('/api/auth/register');
-    expect(component.authError).toContain('8 to 128 characters');
+    expect(component.authError).toContain('at least 8 characters');
+    expect(component.authError).not.toContain('128');
     for (const invalid of ['abc1234!', 'ABC1234!', 'Abcdefg!', 'Abcd1234', 'Abcd123 ', 'Abc123!', 'Aa1!' + 'b'.repeat(125)]) {
       component.registerForm.password = component.registerForm.confirmPassword = invalid;
       component.submitRegister();

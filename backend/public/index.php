@@ -129,8 +129,15 @@ try {
     });
     $router->add('POST', '/api/auth/register', static function () use ($auth): array {
         $result = $auth->register(Request::json());
+        if (!$result['created']) {
+            throw new HttpException('Já existe uma conta com este e-mail.', 409, [
+                'canVerify' => SessionManager::registrationEmail() !== null,
+                'resendAfter' => SessionManager::registrationResendAfter(),
+                'deliveryFailed' => $result['deliveryFailed'] ?? false,
+            ], 'account_exists');
+        }
         return [
-            'message' => 'Se os dados puderem ser cadastrados, enviaremos a confirmação para o e-mail informado.',
+            'message' => 'Enviamos um código de confirmação para o e-mail informado.',
             'developmentVerificationUrl' => $result['developmentVerificationUrl'] ?? null,
             'resendAfter' => SessionManager::registrationResendAfter(),
             '_status' => 202,

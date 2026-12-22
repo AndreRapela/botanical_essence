@@ -77,6 +77,16 @@ describe('AuthFormComponent', () => {
     fixture.destroy();
   });
 
+  it.each(['register', 'reset'] as const)('shows only the minimum password length in French on %s', (mode) => {
+    const { fixture } = create(mode, 'fr');
+    fixture.componentRef.setInput('hasResetToken', mode === 'reset');
+    fixture.detectChanges();
+    const hint = fixture.nativeElement.querySelector('#' + mode + '-hint').textContent;
+    expect(hint).toContain('au moins 8 caractères');
+    expect(hint).not.toContain('128');
+    fixture.destroy();
+  });
+
   it('keeps seller registration fields conditional and emits submit and auth-mode changes', () => {
     const { fixture, component } = create('register');
     const element: HTMLElement = fixture.nativeElement;

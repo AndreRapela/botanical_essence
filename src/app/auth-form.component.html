@@ -21,7 +21,14 @@
     @if (authMode === 'login') {
       <form class="auth-form" (ngSubmit)="submitLogin.emit()">
         <div class="form-heading"><p class="eyebrow">{{ copy('WELCOME BACK', 'BON RETOUR') }}</p><h1>{{ copy('Sign in to your', 'Retrouvez votre') }}<br><em>{{ copy('botanical space.', 'espace botanique.') }}</em></h1><p>{{ copy('Your favorites, orders and seller tools are waiting.', 'Vos favoris, commandes et outils vendeur vous attendent.') }}</p></div>
-        @if (authError) { <div class="form-notice error" role="alert">{{ authError }}</div> }
+        @if (authError) {
+          <div class="form-notice error" role="alert">
+            {{ authError }}
+            @if (verificationEmail && verificationEmail === loginForm.email) {
+              <button type="button" class="recovery-link" (click)="switchAuth.emit('verify')">{{ copy('Enter or resend code', 'Saisir ou renvoyer le code') }}</button>
+            }
+          </div>
+        }
         @if (authSuccess) { <div class="form-notice success" role="status">✓ {{ authSuccess }}</div> }
         <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="loginEmail" type="email" autocomplete="email" required [(ngModel)]="loginForm.email" placeholder="you@email.com"></label>
         <div class="field">
