@@ -80,8 +80,35 @@
 <section class="managed-list admin-list" aria-labelledby="admin-users-heading">
   <div class="managed-list-heading"><div><p class="eyebrow">{{ copy('USER ACCOUNTS', 'COMPTES UTILISATEURS') }}</p><h2 id="admin-users-heading">{{ copy('All accounts', 'Tous les comptes') }}</h2></div><span>{{ usersTotal }}</span></div>
   @for (account of users; track account.id) {
-    <article class="managed-row admin-row"><div class="seller-initial">{{ account.name.charAt(0) }}</div><div><strong>{{ account.name }}</strong><small>{{ account.email }} · {{ account.role }} @if (account.isDemo) { · DEMO }</small></div><span>{{ account.emailVerified ? copy('Verified email', 'E-mail vérifié') : copy('Unverified', 'Non vérifié') }}</span><b [class.approved]="account.status === 'active'">{{ account.status }}</b><div class="row-actions"><button type="button" (click)="editUser.emit(account)">{{ copy('Edit', 'Modifier') }}</button></div></article>
+    <article class="managed-row admin-row account-row">
+      <div class="seller-initial" aria-hidden="true">{{ account.name.charAt(0) }}</div>
+      <div><strong>{{ account.name }}</strong><small>{{ account.email }} · {{ account.role }} @if (account.isDemo) { · DEMO }</small></div>
+      <span>{{ account.emailVerified ? copy('Verified email', 'E-mail vérifié') : copy('Unverified', 'Non vérifié') }}</span>
+      <b [class.approved]="account.status === 'active'">{{ account.status }}</b>
+      <div class="row-actions">
+        <button type="button" [disabled]="loading" (click)="editUser.emit(account)">{{ copy('Edit', 'Modifier') }}</button>
+        @if (canDelete(account)) {
+          <button type="button" class="delete-account" [disabled]="loading" [attr.aria-label]="copy('Delete account', 'Supprimer le compte') + ' ' + account.email"
+            (click)="requestDeletion(account, deleteDialog)">{{ copy('Delete', 'Supprimer') }}</button>
+        }
+      </div>
+      @if (deletionError && deletionError.id === account.id) {
+        <p class="delete-error" role="alert">{{ deletionError.message }}</p>
+      }
+    </article>
   }
+  <dialog #deleteDialog class="delete-dialog" aria-labelledby="delete-title" aria-describedby="delete-target delete-warning" (close)="deletionTarget = null">
+    <h2 id="delete-title">{{ copy('Delete this account?', 'Supprimer ce compte ?') }}</h2>
+    <p id="delete-target"><strong>{{ deletionTarget?.name }}</strong><br>{{ deletionTarget?.email }}</p>
+    <p id="delete-warning">{{ copy(
+      'The profile, reviews and any empty store will be permanently deleted. Order records will be kept. This cannot be undone.',
+      'Le profil, les avis et toute boutique vide seront supprimés définitivement. Les commandes seront conservées. Cette action est irréversible.'
+    ) }}</p>
+    <div class="management-actions">
+      <button type="button" class="button button-outline" autofocus (click)="deleteDialog.close()">{{ copy('Cancel', 'Annuler') }}</button>
+      <button type="button" class="button confirm-delete" [disabled]="loading || !deletionTarget" (click)="confirmDeletion(deleteDialog)">{{ copy('Delete account', 'Supprimer le compte') }}</button>
+    </div>
+  </dialog>
 </section>
 
 <section class="managed-list admin-list" aria-labelledby="admin-products-heading">

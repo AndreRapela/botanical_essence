@@ -235,6 +235,7 @@ try {
     });
     $router->add('POST', '/api/admin/withdrawals/action', static fn (): array => $payments->adminWithdrawalAction(Request::json(), $auth->requireRole('admin')));
     $router->add('POST', '/api/admin/users', static fn (): array => $admin->updateUser(Request::json(), $auth->requireRole('admin')));
+    $router->add('POST', '/api/admin/users/delete', static fn (): array => $admin->deleteUser(Request::json(), $auth->requireRole('admin')));
     $router->add('POST', '/api/admin/products', static fn (): array => $admin->updateProduct(Request::json(), $auth->requireRole('admin')));
     $router->add('POST', '/api/admin/stores', static fn (): array => $admin->updateStore(Request::json(), $auth->requireRole('admin')));
     $router->add('POST', '/api/admin/reviews/moderate', static fn (): array => $reviews->moderate(Request::json(), $auth->requireRole('admin')));

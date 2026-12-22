@@ -150,6 +150,12 @@ docker compose exec backend php bin/promote-admin.php admin@example.com
 
 O comando aceita somente conta ativa e verificada, invalida sessões existentes e registra a promoção em `admin_audit_log`.
 
+### Excluir uma conta
+
+No [painel administrativo](http://localhost:4300/admin), vá até **All accounts**, clique em **Delete** e confira o nome e o e-mail antes de confirmar em **Delete account**. A exclusão é definitiva. Ela remove o perfil, as avaliações do usuário, a loja vazia e os códigos de confirmação e recuperação. O e-mail fica disponível para um novo cadastro e as sessões antigas perdem o acesso. Os pedidos mantêm os dados da compra e ficam desvinculados da conta. O histórico administrativo registra `user.deleted`.
+
+O administrador não pode excluir a própria conta nem uma conta de demonstração. Um administrador de demonstração também não pode excluir outro administrador. Quando há produtos vinculados à loja, inclusive arquivados, ou solicitações de devolução ou suporte vinculadas a pedidos, a exclusão é bloqueada para preservar esses registros. Para suspender o acesso, use **Edit** e selecione **disabled** em **Status**.
+
 ## Desenvolvimento do frontend
 
 Com a API Docker ativa na porta 8180:
@@ -238,6 +244,7 @@ Todas as rotas `POST` exigem o token recebido em `GET /api/auth/session` no head
 | POST | `/api/admin/refund-reconciliation/resolve` | Reconsulta a Stripe e vincula, contabiliza, corrige ou encerra um caso com motivo auditado; não envia dinheiro |
 | POST | `/api/admin/orders/cancel` | Cancela pedidos não enviados; reembolsa pagamentos Stripe e libera estoque |
 | POST | `/api/admin/users` | Edita conta, papel, estado e verificação com proteções de último administrador |
+| POST | `/api/admin/users/delete` | Exclui a conta após conferir o ID, e-mail e papel selecionados e registra a ação em auditoria |
 | POST | `/api/admin/products` | Edita qualquer produto, preço, estoque, visibilidade e publicação |
 | POST | `/api/admin/stores` | Edita qualquer perfil de loja |
 | POST | `/api/admin/reviews/moderate` | Oculta ou restaura comentários com registro de auditoria |

@@ -278,6 +278,12 @@ test('CORS allowlist and role authorization are enforced', async () => {
     body: JSON.stringify({ id: 2147483647, name: 'Audit Test', email: 'audit-test@example.invalid', role: 'customer', status: 'active', emailVerified: true })
   });
   assert(userMutation.response.status === 403, 'customer admin user mutation was not forbidden');
+  const deletion = await client.json('/api/admin/users/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': afterLogin.body.csrfToken },
+    body: JSON.stringify({ id: 2147483647, email: 'audit-test@example.invalid', role: 'customer' })
+  });
+  assert(deletion.response.status === 403, 'customer account deletion was not forbidden');
 });
 
 test('administrator can load orders for manual shipping follow-up', async () => {
@@ -352,6 +358,15 @@ test('administrator can load orders for manual shipping follow-up', async () => 
     body: JSON.stringify({ id: 2147483647, name: 'Audit Test', email: 'audit-test@example.invalid', role: 'customer', status: 'active', emailVerified: true })
   });
   assert(missingAccount.response.status === 404, `non-existent admin target returned ${missingAccount.response.status}; admin membership guard may have failed`);
+  const deletion = { method: 'POST', body: JSON.stringify({ id: 2147483647, email: 'audit-test@example.invalid', role: 'customer' }) };
+  const noCsrf = await client.json('/api/admin/users/delete', {
+    ...deletion, headers: { 'Content-Type': 'application/json' }
+  });
+  assert(noCsrf.response.status === 403 && noCsrf.body?.code === 'csrf_invalid', 'deletion without CSRF must fail');
+  const missingDeletion = await client.json('/api/admin/users/delete', {
+    ...deletion, headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': afterLogin.body.csrfToken }
+  });
+  assert(missingDeletion.response.status === 404, 'deleting an unknown account must fail');
 });
 
 let failures = 0;

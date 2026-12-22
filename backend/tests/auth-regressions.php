@@ -25,7 +25,7 @@ function authRegressionDatabase(): ?PDO
         (string) (getenv('DB_PASSWORD') ?: ''),
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
     );
-    foreach (['users', 'sellers', 'products', 'email_verification_tokens', 'password_reset_tokens', 'rate_limits', 'admin_audit_log'] as $table) {
+    foreach (['users', 'sellers', 'products', 'withdrawal_requests', 'email_verification_tokens', 'password_reset_tokens', 'rate_limits', 'admin_audit_log'] as $table) {
         // MySQL rejects CREATE TEMPORARY TABLE users LIKE users because the
         // source and destination resolve to the same table alias. Copy through
         // a uniquely named temporary template so the fixture remains isolated.
@@ -370,6 +370,116 @@ return [
         assertSameValue(1, count($mailer->messages));
         assertTrueValue(str_contains($mailer->messages[0]['text'], 'Existing Seller'));
         assertSameValue(2, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
+    },
+    'deletion rechecks the admin and the selected account and protects self, demo and stale targets' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if (!$pdo) return;
+        $pdo->exec("INSERT INTO users (id, name, email, password_hash, role, status, is_demo, email_verified_at) VALUES
+            (1, 'Admin', 'admin@example.test', 'stub', 'admin', 'active', FALSE, CURRENT_TIMESTAMP),
+            (2, 'Demo', 'demo@example.test', 'stub', 'admin', 'active', TRUE, CURRENT_TIMESTAMP),
+            (3, 'Customer', 'customer@example.test', 'stub', 'customer', 'active', FALSE, CURRENT_TIMESTAMP),
+            (4, 'Pending', 'pending@example.test', 'stub', 'seller', 'pending', FALSE, NULL)");
+        $service = new AdminService($pdo, new RateLimiter($pdo));
+        $admin = ['id' => 1, 'authVersion' => 1];
+        $self = ['id' => 1, 'email' => 'admin@example.test', 'role' => 'admin'];
+        $target = ['id' => 4, 'email' => 'pending@example.test', 'role' => 'seller'];
+        assertHttpException(fn () => $service->deleteUser($self, $admin), 409);
+        assertHttpException(fn () => $service->deleteUser($self, ['id' => 2, 'authVersion' => 1]), 409);
+        assertHttpException(fn () => $service->deleteUser(['id' => 2, 'email' => 'demo@example.test', 'role' => 'admin'], $admin), 409);
+        assertHttpException(fn () => $service->deleteUser($target, ['id' => 3, 'authVersion' => 1]), 403);
+        assertHttpException(fn () => $service->deleteUser($target, ['id' => 1, 'authVersion' => 2]), 403);
+        assertHttpException(fn () => $service->deleteUser(['id' => 4], $admin), 422);
+        assertHttpException(fn () => $service->deleteUser($target + ['force' => true], $admin), 422);
+        assertHttpException(fn () => $service->deleteUser([...$target, 'email' => 'changed@example.test'], $admin), 409);
+        assertHttpException(fn () => $service->deleteUser([...$target, 'role' => 'admin'], $admin), 409);
+        assertSameValue(4, (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn());
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM admin_audit_log')->fetchColumn());
+        assertSameValue(4, $service->deleteUser($target, $admin)['id']);
+        assertHttpException(fn () => $service->deleteUser($target, $admin), 404);
+        $audit = $pdo->query('SELECT * FROM admin_audit_log')->fetchAll();
+        assertSameValue(1, count($audit));
+        assertSameValue('user.deleted', $audit[0]['action_name']);
+        assertSameValue(1, (int) $audit[0]['admin_user_id']);
+        assertSameValue(4, (int) $audit[0]['target_id']);
+        assertSameValue(['role' => 'seller', 'status' => 'pending'], json_decode($audit[0]['previous_value'], true));
+        assertSameValue(null, $audit[0]['new_value']);
+        $pdo->exec("INSERT INTO users (name, email, password_hash) VALUES ('New', 'pending@example.test', 'stub')");
+    },
+    'deletion protects archived seller products and return records and rolls back if audit fails' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if (!$pdo) return;
+        $pdo->exec("INSERT INTO users (id, name, email, password_hash, role, status, email_verified_at) VALUES
+            (1, 'Admin', 'admin@example.test', 'stub', 'admin', 'active', CURRENT_TIMESTAMP),
+            (2, 'Owner', 'owner@example.test', 'stub', 'customer', 'disabled', NULL),
+            (3, 'Customer', 'buyer@example.test', 'stub', 'customer', 'active', CURRENT_TIMESTAMP),
+            (4, 'Other', 'other@example.test', 'stub', 'customer', 'disabled', NULL)");
+        $pdo->exec("INSERT INTO sellers (id, user_id, display_name, slug, city, state) VALUES (1, 2, 'Store', 'store', 'City', 'Region')");
+        $pdo->exec("INSERT INTO products (seller_id, name, slug, description, category, price, status)
+            VALUES (1, 'Plant', 'plant', 'Plant', 'Plantas', 12, 'archived')");
+        $pdo->exec("INSERT INTO withdrawal_requests (request_number, order_id, user_id, request_type) VALUES ('TEST-1', 1, 3, 'withdrawal')");
+        $service = new AdminService($pdo, new RateLimiter($pdo));
+        $admin = ['id' => 1, 'authVersion' => 1];
+        foreach ([2 => 'owner', 3 => 'buyer'] as $id => $name) {
+            assertHttpException(fn () => $service->deleteUser(['id' => $id, 'email' => "$name@example.test", 'role' => 'customer'], $admin), 409);
+        }
+        $pdo->exec('ALTER TABLE admin_audit_log ADD CONSTRAINT chk_deletion_test CHECK (target_id <> 4)');
+        try {
+            $service->deleteUser(['id' => 4, 'email' => 'other@example.test', 'role' => 'customer'], $admin);
+            throw new RuntimeException('Expected an audit failure.');
+        } catch (PDOException $exception) {
+            assertTrueValue(str_contains($exception->getMessage(), 'chk_deletion_test'));
+        }
+        assertSameValue(4, (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn());
+        assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM products')->fetchColumn());
+        assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM withdrawal_requests')->fetchColumn());
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM admin_audit_log')->fetchColumn());
+    },
+    'deleting a disposable account preserves the order and removes only its dependent account data' => static function (): void {
+        $connection = [getenv('DB_HOST'), getenv('DB_DATABASE'), getenv('DB_USERNAME')];
+        if (!mysqlIntegrationTestsCanMutateDatabase($connection)) return;
+        // Real constraints are absent on the temporary copies used by the other tests.
+        $pdo = new PDO(
+            'mysql:host=' . $connection[0] . ';port=' . (getenv('DB_PORT') ?: '3306') . ';dbname=' . $connection[1] . ';charset=utf8mb4',
+            $connection[2], (string) getenv('DB_PASSWORD'),
+            [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+        );
+        $key = 'fixture-' . bin2hex(random_bytes(8));
+        $email = "$key@example.test";
+        $adminEmail = "admin-$email";
+        try {
+            $create = $pdo->prepare("INSERT INTO users (name, email, password_hash, role, status, email_verified_at)
+                VALUES ('Test', ?, 'stub', ?, 'active', CURRENT_TIMESTAMP)");
+            $create->execute([$adminEmail, 'admin']);
+            $adminId = (int) $pdo->lastInsertId();
+            $create->execute([$email, 'seller']);
+            $id = (int) $pdo->lastInsertId();
+            $pdo->prepare("INSERT INTO sellers (user_id, display_name, slug, city, state) VALUES (?, 'Test', ?, 'City', 'Region')")
+                ->execute([$id, $key]);
+            $pdo->prepare('INSERT INTO user_profiles (user_id) VALUES (?)')->execute([$id]);
+            foreach (['email_verification_tokens', 'password_reset_tokens'] as $table) {
+                $pdo->prepare("INSERT INTO $table (user_id, token_hash, expires_at) VALUES (?, ?, CURRENT_TIMESTAMP + INTERVAL 1 HOUR)")
+                    ->execute([$id, hash('sha256', $key)]);
+            }
+            $pdo->prepare("INSERT INTO orders (order_number, user_id, customer_name, email, address_line, city, postal_code,
+                delivery_method, payment_method, status, subtotal, shipping_amount, total, currency)
+                VALUES (?, ?, 'Test', ?, 'Test', 'City', '1000', 'standard', 'test', 'cancelled', 10, 0, 10, 'EUR')")
+                ->execute([$key, $id, $email]);
+            $service = new AdminService($pdo, new RateLimiter($pdo));
+            $service->deleteUser(['id' => $id, 'email' => $email, 'role' => 'seller'], ['id' => $adminId, 'authVersion' => 1]);
+            $order = $pdo->prepare('SELECT user_id, total FROM orders WHERE order_number = ?');
+            $order->execute([$key]);
+            assertSameValue(['user_id' => null, 'total' => '10.00'], $order->fetch());
+            foreach (['sellers', 'user_profiles', 'email_verification_tokens', 'password_reset_tokens'] as $table) {
+                assertSameValue(0, (int) $pdo->query("SELECT COUNT(*) FROM $table WHERE user_id = $id")->fetchColumn());
+            }
+        } finally {
+            $pdo->prepare('DELETE FROM orders WHERE order_number = ? AND email = ?')->execute([$key, $email]);
+            if (isset($adminId, $id)) {
+                $pdo->prepare("DELETE FROM admin_audit_log WHERE admin_user_id = ? AND action_name = 'user.deleted' AND target_id = ?")
+                    ->execute([$adminId, $id]);
+            }
+            $pdo->prepare('DELETE FROM users WHERE email IN (?, ?)')->execute([$adminEmail, $email]);
+        }
     },
     'membership updates reject revoked actors and obsolete session versions before mutations' => static function (): void {
         $pdo = authRegressionDatabase();

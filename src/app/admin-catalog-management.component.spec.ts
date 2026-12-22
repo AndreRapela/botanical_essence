@@ -38,6 +38,59 @@ describe('admin catalog management', () => {
     expect(fixture.nativeElement.textContent).toContain('Demo accounts are protected');
   });
 
+  it('offers deletion only for another non-demo account and requires confirmation', () => {
+    const self = { ...demoUser, id: 2, isDemo: false };
+    const target: AdminUser = { ...self, id: 3, name: 'Sam', role: 'customer', email: 'sam@example.test' };
+    component.users = [self, demoUser, target];
+    component.currentAdminId = self.id;
+    component.language = 'fr';
+    const deleted = vi.fn();
+    component.deleteUser.subscribe(deleted);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const dialog = root.querySelector('dialog')!;
+    const show = vi.fn();
+    dialog.showModal = show;
+    dialog.close = () => dialog.dispatchEvent(new Event('close'));
+    const buttons = root.querySelectorAll<HTMLButtonElement>('.delete-account');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].getAttribute('aria-label')).toContain(target.email);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(show).toHaveBeenCalledOnce();
+    expect(dialog.textContent).toContain('Supprimer ce compte');
+    expect(dialog.textContent).toContain(target.email);
+    dialog.querySelector<HTMLButtonElement>('.button-outline')!.click();
+    expect(deleted).not.toHaveBeenCalled();
+    expect(component.deletionTarget).toBeNull();
+    buttons[0].click();
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('.confirm-delete')!.click();
+    expect(deleted).toHaveBeenCalledExactlyOnceWith(target);
+    expect(component.users).toHaveLength(3);
+  });
+
+  it('never submits a removed, protected or busy target', () => {
+    const target: AdminUser = { ...demoUser, id: 7, role: 'seller', isDemo: false };
+    component.currentAdminId = 5;
+    component.users = [target];
+    const deleted = vi.fn();
+    component.deleteUser.subscribe(deleted);
+    const dialog = document.createElement('dialog');
+    dialog.showModal = vi.fn();
+    dialog.close = vi.fn();
+    component.requestDeletion(demoUser, dialog);
+    expect(dialog.showModal).not.toHaveBeenCalled();
+    component.requestDeletion(target, dialog);
+    component.users = [{ ...target, email: 'changed@example.test' }];
+    component.confirmDeletion(dialog);
+    component.users = [target];
+    component.requestDeletion(target, dialog);
+    component.loading = true;
+    component.confirmDeletion(dialog);
+    expect(deleted).not.toHaveBeenCalled();
+  });
+
   it('emits a deliberate seller verification value instead of mutating server data locally', () => {
     const changes: Array<{ seller: AdminSeller; verified: boolean }> = [];
     component.sellers = [seller];

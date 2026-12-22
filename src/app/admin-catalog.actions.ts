@@ -1,16 +1,17 @@
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { ChangeDetectorRef, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, takeUntil } from 'rxjs';
 
 import type { AdminProductForm, AdminStoreForm, AdminUserForm } from './admin-catalog-management.component';
 import type { CommerceService } from './core/commerce.service';
 import type { AuthService } from './core/auth.service';
-import type { AdminProduct, AdminReview, AdminSeller, AdminUser } from './storefront.models';
+import type { AdminProduct, AdminReview, AdminSeller, AdminUser, AuthUser } from './storefront.models';
 
 export interface AdminCatalogActionsContext {
-  auth: Pick<AuthService, 'sessionVersion'>;
-  commerce: Pick<CommerceService, 'updateAdminUser' | 'updateAdminProduct' | 'moderateReview' | 'updateAdminStore' | 'setSellerVerification'>;
+  auth: Pick<AuthService, 'sessionVersion' | 'sessionChanged$'>;
+  commerce: Pick<CommerceService, 'updateAdminUser' | 'deleteAdminUser' | 'updateAdminProduct' | 'moderateReview' | 'updateAdminStore' | 'setSellerVerification'>;
+  readonly user: AuthUser | null;
   cdr: Pick<ChangeDetectorRef, 'markForCheck'>;
   destroyRef: DestroyRef;
   document: Pick<Document, 'getElementById'>;
@@ -18,6 +19,8 @@ export interface AdminCatalogActionsContext {
   adminError: string;
   adminSuccess: string;
   adminUsers: AdminUser[];
+  adminUsersTotal: number;
+  adminDeletionError: { id: number; message: string } | null;
   adminProducts: AdminProduct[];
   adminReviews: AdminReview[];
   adminSellers: AdminSeller[];
@@ -32,9 +35,11 @@ export interface AdminCatalogActionsContext {
   handleUnauthorized(error: HttpErrorResponse, expectedSessionVersion?: number): void;
   loadAdminSellers(): void;
   refreshCatalog(): void;
+  showToast(message: string): void;
 }
 
 export function editAdminUser(this: AdminCatalogActionsContext, user: AdminUser): void {
+    this.adminDeletionError = null;
     this.editingAdminUser = user;
     this.adminUserForm = {
       id: user.id,
@@ -75,6 +80,50 @@ export function saveAdminUser(this: AdminCatalogActionsContext): void {
       }
     });
   }
+
+export function deleteAdminUser(this: AdminCatalogActionsContext, account: AdminUser): void {
+  if (this.adminLoading || this.user?.role !== 'admin' || this.user.id === account.id ||
+      account.isDemo || !this.adminUsers.includes(account)) return;
+  this.adminLoading = true;
+  this.adminDeletionError = null;
+  this.adminError = this.adminSuccess = '';
+  const sessionVersion = this.auth.sessionVersion;
+  this.commerce.deleteAdminUser(account)
+    .pipe(takeUntil(this.auth.sessionChanged$), takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck()))
+    .subscribe({
+      next: () => {
+        this.adminLoading = false;
+        this.adminUsers = this.adminUsers.filter(item => item.id !== account.id);
+        this.adminUsersTotal = Math.max(0, this.adminUsersTotal - 1);
+        if (this.editingAdminUser?.id === account.id) {
+          this.editingAdminUser = null;
+          this.adminUserForm = { id: 0, name: '', email: '', role: 'customer', status: 'active', emailVerified: true };
+        }
+        if (this.editingAdminStore?.email === account.email) {
+          this.editingAdminStore = null;
+          this.adminStoreForm = { id: 0, displayName: '', bio: '', city: '', region: '', country: '' };
+        }
+        this.showToast(this.copy('Account deleted.', 'Compte supprimé.'));
+        this.loadAdminSellers();
+        this.refreshCatalog();
+      },
+      error: (error: HttpErrorResponse) => {
+        this.adminLoading = false;
+        if (error.status === 401) return this.handleUnauthorized(error, sessionVersion);
+        let message = this.copy('Could not delete this account. Please try again.', 'Impossible de supprimer ce compte. Veuillez réessayer.');
+        if (error.error?.code === 'account_has_products') {
+          message = this.copy('This store has products, including archived items. Disable the account to keep its catalog.', 'Cette boutique possède des produits, y compris des articles archivés. Désactivez le compte pour conserver le catalogue.');
+        } else if (error.error?.code === 'account_has_returns') {
+          message = this.copy('This account has return or support requests. Disable it to keep their history.', 'Ce compte a des demandes de retour ou d’assistance. Désactivez-le pour conserver leur historique.');
+        } else if (error.error?.code === 'protected_account' || error.status === 403) {
+          message = this.copy('You cannot delete this account.', 'Vous ne pouvez pas supprimer ce compte.');
+        } else if (error.error?.code === 'account_changed' || error.status === 404) {
+          message = this.copy('The account changed or was removed. Refresh the page.', 'Le compte a été modifié ou supprimé. Actualisez la page.');
+        }
+        this.adminDeletionError = { id: account.id, message };
+      }
+    });
+}
 
 export function editAdminProduct(this: AdminCatalogActionsContext, product: AdminProduct): void {
     this.editingAdminProduct = product;

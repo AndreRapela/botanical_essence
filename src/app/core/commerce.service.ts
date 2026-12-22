@@ -186,6 +186,10 @@ export class CommerceService {
     return this.auth.postWithCsrf<{ message: string; user: AdminUser }>('/api/admin/users', input);
   }
 
+  deleteAdminUser({ id, email, role }: AdminUser): Observable<{ message: string; id: number }> {
+    return this.auth.postWithCsrf<{ message: string; id: number }>('/api/admin/users/delete', { id, email, role });
+  }
+
   updateAdminProduct(input: Record<string, unknown>): Observable<{ message: string; product: AdminProduct }> {
     return this.auth.postWithCsrf<{ message: string; product: AdminProduct }>('/api/admin/products', input);
   }

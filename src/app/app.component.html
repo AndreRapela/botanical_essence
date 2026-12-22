@@ -516,6 +516,7 @@
           [hasMore]="adminPaymentNotificationsHasMore" [total]="adminPaymentNotificationsTotal"
           (loadMore)="loadOlderAdminPaymentNotifications()" (retry)="retryAdminPaymentNotification($event)" />
         <app-admin-catalog-management
+          [currentAdminId]="user.id" [deletionError]="adminDeletionError" (deleteUser)="deleteAdminUser($event)"
           [users]="adminUsers" [usersTotal]="adminUsersTotal" [products]="adminProducts" [productsTotal]="adminProductsTotal"
           [reviews]="adminReviews" [reviewsTotal]="adminReviewsTotal" [sellers]="adminSellers" [sellersTotal]="adminSellersTotal"
           [sellersHasMore]="adminSellersHasMore" [overviewHasMore]="adminOverviewHasMore" [loading]="adminLoading" [language]="currentLanguage"

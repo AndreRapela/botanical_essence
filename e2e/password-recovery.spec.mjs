@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
-test('registration confirms with just the code, then recovery allows a strong eight-character password', async ({ page, baseURL }) => {
+test('registration, confirmation, password recovery and confirmed admin deletion of a disposable account', async ({ page, baseURL, browser }) => {
   test.skip(!process.env.E2E_MAIL_LOG, 'Requires the isolated mail log and disposable database.');
   const email = `recovery-${randomUUID()}@example.test`;
   const password = 'Aa1!' + randomUUID();
@@ -95,4 +95,42 @@ test('registration confirms with just the code, then recovery allows a strong ei
   await page.locator('[name="loginPassword"]').fill(newPassword);
   await page.locator('.auth-form button[type="submit"]').click();
   await expect(page).toHaveURL('/account');
+
+  // Use a separate browser session to delete only the new fixture. Its original session must expire.
+  const customer = (await (await page.request.get('/api/auth/session')).json()).user;
+  expect(customer.email).toBe(email);
+  const admin = await browser.newPage({ baseURL, viewport: { width: 390, height: 844 } });
+  try {
+    await admin.goto('/login');
+    await admin.locator('.demo-login button').filter({ hasText: /enter as administrator/i }).click();
+    await expect(admin).toHaveURL('/admin');
+    const row = admin.locator('.account-row').filter({ hasText: email });
+    const button = row.getByRole('button', { name: 'Delete account ' + email, exact: true });
+    const dialog = admin.getByRole('dialog', { name: 'Delete this account?' });
+    const count = admin.locator('[aria-labelledby="admin-users-heading"] .managed-list-heading > span');
+    await expect(button).toBeEnabled();
+    const before = Number(await count.innerText());
+    await button.click();
+    await expect(dialog).toContainText(email);
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(row).toBeVisible();
+    await button.click();
+    const deleted = admin.waitForResponse('**/api/admin/users/delete');
+    await dialog.getByRole('button', { name: 'Delete account' }).click();
+    const response = await deleted;
+    expect(response.status()).toBe(200);
+    expect((await response.json()).id).toBe(customer.id);
+    await expect(row).toHaveCount(0);
+    await expect(count).toHaveText(String(before - 1));
+    expect((await (await page.request.get('/api/auth/session')).json()).user).toBeNull();
+    await admin.reload();
+    await expect(count).toHaveText(String(before - 1));
+    await expect(row).toHaveCount(0);
+    const audit = await (await admin.request.get('/api/admin/audit-log')).json();
+    expect(audit.data.some(item => item.action === 'user.deleted' && item.targetId === customer.id)).toBe(true);
+  } finally {
+    await admin.close();
+  }
 });

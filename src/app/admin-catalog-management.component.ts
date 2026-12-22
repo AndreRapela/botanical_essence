@@ -56,6 +56,9 @@ export type AdminReviewStatus = AdminReview['status'];
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminCatalogManagementComponent {
+  @Input() currentAdminId: number | null = null;
+  @Input() deletionError: { id: number; message: string } | null = null;
+  deletionTarget: AdminUser | null = null;
   @Input() users: AdminUser[] = [];
   @Input() usersTotal = 0;
   @Input() products: AdminProduct[] = [];
@@ -82,6 +85,7 @@ export class AdminCatalogManagementComponent {
     new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(value);
 
   @Output() readonly editUser = new EventEmitter<AdminUser>();
+  @Output() readonly deleteUser = new EventEmitter<AdminUser>();
   @Output() readonly saveUser = new EventEmitter<void>();
   @Output() readonly cancelUserEdit = new EventEmitter<void>();
   @Output() readonly editProduct = new EventEmitter<AdminProduct>();
@@ -97,6 +101,25 @@ export class AdminCatalogManagementComponent {
 
   copy(english: string, french: string): string {
     return this.language === 'fr' ? french : english;
+  }
+
+  canDelete(user: AdminUser): boolean {
+    return this.currentAdminId !== null && user.id !== this.currentAdminId && !user.isDemo;
+  }
+
+  requestDeletion(user: AdminUser, dialog: HTMLDialogElement): void {
+    if (this.loading || !this.canDelete(user)) return;
+    this.deletionTarget = user;
+    dialog.showModal();
+  }
+
+  confirmDeletion(dialog: HTMLDialogElement): void {
+    const target = this.deletionTarget;
+    this.deletionTarget = null;
+    dialog.close();
+    if (target && !this.loading && this.canDelete(target) && this.users.includes(target)) {
+      this.deleteUser.emit(target);
+    }
   }
 
   categoryLabel(category: ProductCategory): string {

@@ -153,6 +153,7 @@ import {
 import {
   editAdminUser as editAdminUserAction,
   saveAdminUser as saveAdminUserAction,
+  deleteAdminUser as deleteAdminUserAction,
   editAdminProduct as editAdminProductAction,
   saveAdminProduct as saveAdminProductAction,
   moderateAdminReview as moderateAdminReviewAction,
@@ -295,6 +296,7 @@ export class StorefrontComponent {
   adminSellersTotal = 0;
   adminSellersHasMore = false;
   adminUsers: AdminUser[] = [];
+  adminDeletionError: { id: number; message: string } | null = null;
   adminProducts: AdminProduct[] = [];
   adminReviews: AdminReview[] = [];
   adminOverviewPage = 1;
@@ -876,6 +878,7 @@ export class StorefrontComponent {
     this.adminSellersTotal = 0;
     this.adminSellersHasMore = false;
     this.adminUsers = [];
+    this.adminDeletionError = null;
     this.adminProducts = [];
     this.adminReviews = [];
     this.adminOverviewPage = 1;
@@ -1056,6 +1059,8 @@ export class StorefrontComponent {
   editAdminUser(user: AdminUser): void { return editAdminUserAction.call(this, user); }
 
   saveAdminUser(): void { return saveAdminUserAction.call(this); }
+
+  deleteAdminUser(user: AdminUser): void { return deleteAdminUserAction.call(this, user); }
 
   editAdminProduct(product: AdminProduct): void { return editAdminProductAction.call(this, product); }
 

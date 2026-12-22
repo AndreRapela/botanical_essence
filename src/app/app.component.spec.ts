@@ -9,7 +9,7 @@ import { AuthService } from './core/auth.service';
 import { CatalogService } from './core/catalog.service';
 import { CommerceService } from './core/commerce.service';
 import { StoreService } from './core/store.service';
-import { AuthUser, OrderSummary, Product, ShippingQuoteResponse } from './storefront.models';
+import { AdminUser, AuthUser, OrderSummary, Product, ShippingQuoteResponse } from './storefront.models';
 
 const verifiedCustomer: AuthUser = {
   id: 7, name: 'Ana', email: 'ana@example.com', role: 'customer', emailVerifiedAt: '2026-10-01'
@@ -101,6 +101,51 @@ function bootStorefront(page: string = 'home', queryParams: Record<string, strin
 }
 
 describe('StorefrontComponent', () => {
+  it('removes a deleted account only after success and refreshes dependent admin lists', () => {
+    const { fixture, http } = bootStorefront();
+    const component = fixture.componentInstance;
+    const target: AdminUser = {
+      ...verifiedCustomer, role: 'customer', status: 'active', isDemo: false, emailVerified: true, createdAt: '2026-10-01'
+    };
+    component.adminUsers = [target];
+    component.adminUsersTotal = 1;
+    component.editingAdminUser = target;
+    component.adminUserForm.email = target.email;
+    const refresh = vi.spyOn(component, 'loadAdminSellers').mockImplementation(() => {});
+    const catalog = vi.spyOn(component, 'refreshCatalog').mockImplementation(() => {});
+    const toast = vi.spyOn(component, 'showToast').mockImplementation(() => {});
+    const url = '/api/admin/users/delete';
+    component.deleteAdminUser(target);
+    component.auth.replaceUser({ ...verifiedCustomer, role: 'admin' });
+    component.deleteAdminUser(target);
+    http.expectNone(url);
+    component.auth.replaceUser({ ...verifiedCustomer, id: 8, role: 'admin' });
+    component.deleteAdminUser(target);
+    component.deleteAdminUser(target);
+    const request = http.expectOne(url);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ id: target.id, email: target.email, role: target.role });
+    expect(request.request.headers.get('X-CSRF-Token')).toBe('csrf-shell-test');
+    expect(component.adminUsers).toEqual([target]);
+    request.flush({ code: 'account_has_products' }, { status: 409, statusText: 'Conflict' });
+    expect(component.adminDeletionError?.message).toContain('products');
+    expect(component.adminUsersTotal).toBe(1);
+    expect(component.adminLoading).toBe(false);
+    expect(refresh).not.toHaveBeenCalled();
+    component.deleteAdminUser(target);
+    http.expectOne(url).flush({ id: target.id, message: 'Deleted' });
+    expect(component.adminDeletionError).toBeNull();
+    expect(component.adminUsers).toEqual([]);
+    expect(component.adminUsersTotal).toBe(0);
+    expect(component.editingAdminUser).toBeNull();
+    expect(component.adminUserForm.email).toBe('');
+    expect(toast).toHaveBeenCalledWith('Account deleted.');
+    expect(refresh).toHaveBeenCalledOnce();
+    expect(catalog).toHaveBeenCalledOnce();
+    http.verify();
+    fixture.destroy();
+  });
+
   it('carries only the email through a recovery navigation and clears old results when edited', () => {
     const { fixture, router } = bootStorefront('account');
     const email = 'ana@example.test';
