@@ -134,7 +134,9 @@ O cadastro envia um código aleatório de quatro dígitos por e-mail. A tela de 
 
 Se o e-mail já estiver cadastrado, o site abre o login com uma mensagem de erro, o endereço preenchido e a senha em branco. O cadastro original é preservado. Contas já confirmadas não recebem outro código. Se a confirmação inicial ainda estiver pendente, o site oferece **Enter or resend code** no aviso e pode enviar outro código para o endereço original.
 
-Após 30 segundos, use **Resend code** para pedir outro código. O servidor também aplica esse intervalo entre envios para a mesma conta. Em outro navegador, informe o e-mail e o código ou entre com a senha da conta pendente para acessar a opção de reenvio. Caso tenha esquecido essa senha, use **Forgot password?** após confirmar o e-mail. Alterações de e-mail feitas pela administração continuam exigindo a senha atual.
+Após 30 segundos, use **Resend code** para pedir outro código. Se o primeiro envio falhar depois que a conta for salva, a tela de confirmação permite solicitar o código imediatamente, sem refazer o cadastro. Quando o reenvio funciona, o campo do código anterior é limpo. Ao concluir a confirmação, o site abre o login com o e-mail preenchido e a senha em branco.
+
+Em outro navegador, informe o e-mail e o código ou entre com a senha da conta pendente para acessar a opção de reenvio. Caso tenha esquecido essa senha, use **Forgot password?** após confirmar o e-mail. Alterações de e-mail feitas pela administração continuam exigindo a senha atual.
 
 Em [Entrar](http://localhost:4300/login) ou no cadastro, selecione **Forgot password?** e informe o e-mail de uma conta ativa e confirmada. A resposta é a mesma para endereços cadastrados e desconhecidos. O link enviado por e-mail vale por 30 minutos e carrega o token no fragmento da URL. Ao salvar a nova senha, o sistema invalida os outros links de recuperação e as sessões anteriores da conta. Para enviar e-mails reais, configure SMTP e `MAIL_FROM` no ambiente privado.
 

@@ -44,9 +44,11 @@ test('registration, confirmation, password recovery and confirmed admin deletion
   await expect(page.locator('.verification-form input[type="password"]')).toHaveCount(0);
   await expect(resend).toBeDisabled();
   await expect(resend).toBeEnabled({ timeout: 35_000 });
+  await page.locator('[name="verificationCode"]').fill('0123');
   const resent = page.waitForResponse('**/api/auth/resend-verification');
   await resend.click();
   expect((await resent).status()).toBe(202);
+  await expect(page.locator('[name="verificationCode"]')).toHaveValue('');
   await expect(resend).toBeDisabled();
   await expect(page.locator('.verification-form [role="status"]')).toContainText('new code');
   expect(await mailbox()).toHaveLength(2);
@@ -60,6 +62,8 @@ test('registration, confirmation, password recovery and confirmed admin deletion
   expect(Object.keys((await verification).postDataJSON()).sort()).toEqual(['code', 'email']);
   await expect(page).toHaveURL('/login');
   await expect(page.locator('.auth-form [role="status"]')).toContainText('Email confirmed');
+  await expect(page.locator('[name="loginEmail"]')).toHaveValue(email);
+  await expect(page.locator('[name="loginPassword"]')).toHaveValue('');
   const session = await (await page.request.get('/api/auth/session')).json();
   expect(session.registrationEmail).toBeNull();
 

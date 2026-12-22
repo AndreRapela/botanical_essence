@@ -89,8 +89,9 @@ final class AuthService
         }
 
         if (password_needs_rehash((string) $user['password_hash'], $this->passwordAlgorithm())) {
-            $rehash = $this->pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id');
-            $rehash->execute([':hash' => $this->hashPassword($password), ':id' => $user['id']]);
+            $rehash = $this->pdo->prepare('UPDATE users SET password_hash = :hash WHERE id = :id AND auth_version = :version AND password_hash = :previous');
+            $rehash->execute([':hash' => $this->hashPassword($password), ':id' => $user['id'],
+                ':version' => $user['authVersion'], ':previous' => $user['password_hash']]);
         }
 
         $this->limiter->clear('login-pair', $ip . '|' . $email);
@@ -146,12 +147,10 @@ final class AuthService
         Validation::allowedFields($input, [
             'name', 'email', 'password', 'role', 'storeName', 'city', 'region', 'country', 'acceptTerms',
         ]);
-        $this->limiter->assertAllowed('register', Request::ip(), 4, 3600);
         $name = Validation::requiredString($input, 'name', 2, 120);
         $email = Validation::email($input);
         $password = Validation::password($input);
         $role = Validation::oneOf($input, 'role', ['customer', 'seller']);
-        $this->limiter->assertAllowed('register-email', $email, 8, 86_400);
         if (!Validation::boolean($input, 'acceptTerms')) {
             throw new HttpException('É necessário aceitar os termos.', 422, ['acceptTerms' => 'Aceite os termos para continuar.']);
         }
@@ -168,6 +167,8 @@ final class AuthService
             throw new HttpException('Dados de loja são permitidos apenas para vendedores.', 422);
         }
 
+        $this->limiter->assertAllowed('register', Request::ip(), 4, 3600);
+        $this->limiter->assertAllowed('register-email', $email, 8, 86_400);
         // Calculated before the lookup so existing and new accounts have a comparable password-processing cost.
         $passwordHash = $this->hashPassword($password);
 
@@ -248,8 +249,10 @@ final class AuthService
             throw $exception;
         }
 
+        // The account is committed. Keep the resend option available even when SMTP fails.
+        SessionManager::rememberRegistration($email, 0, $userId, 1);
         $this->issueVerification($userId, $email, 1, $passwordHash);
-        SessionManager::rememberRegistration($email, self::RESEND_INTERVAL, $userId, 1);
+        SessionManager::delayRegistrationResend($this->verificationWait($userId));
         return ['created' => true, 'developmentVerificationUrl' => null];
     }
 
@@ -349,7 +352,7 @@ final class AuthService
                 error_log('Falha ao remover token de verificação não enviado: ' . get_class($cleanupException));
             }
             throw new HttpException(
-                'Não foi possível enviar o e-mail de confirmação. A conta ficou pendente; tente novamente com o mesmo e-mail e a mesma senha.',
+                'Não foi possível enviar o e-mail de confirmação. Solicite um novo código.',
                 503,
                 [],
                 'verification_email_delivery_failed'

@@ -214,6 +214,22 @@ return [
         $service->verifyEmail(['token' => $token, 'password' => $password]);
         assertSameValue('active', $pdo->query('SELECT status FROM users')->fetchColumn());
     },
+    'invalid seller fields do not exhaust signup limits before a valid registration' => static function (): void {
+        $pdo = authRegressionDatabase();
+        if (!$pdo) return;
+        $mailer = new RegistrationTestMailer();
+        $service = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
+        $input = ['name' => 'Sam', 'email' => 'seller@example.test', 'password' => 'Abc1234!', 'role' => 'seller',
+            'acceptTerms' => true, 'storeName' => 'Garden', 'city' => 'Brussels', 'region' => 'Region', 'country' => 'Belgium'];
+        foreach (['name', 'storeName', 'city', 'region', 'country'] as $field) {
+            assertHttpException(fn () => $service->register([...$input, $field => ' A ']), 422, $field);
+        }
+        assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM rate_limits')->fetchColumn());
+        assertSameValue(true, $service->register($input)['created']);
+        assertSameValue(1, count($mailer->messages));
+        assertSameValue(0, (int) $pdo->query('SELECT verified FROM sellers')->fetchColumn());
+        assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());
+    },
     'registration stays pending and can retry when email delivery fails' => static function (): void {
         $pdo = authRegressionDatabase();
         if ($pdo === null) return;
@@ -226,11 +242,14 @@ return [
         $input = ['name' => 'Ana Silva', 'email' => 'ana@example.test', 'password' => 'Abc1234!', 'role' => 'customer', 'acceptTerms' => true];
         $service = new AuthService($pdo, $failingMailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
         assertHttpException(static fn () => $service->register($input), 503);
+        assertSameValue($input['email'], SessionManager::registrationEmail());
+        assertSameValue(0, SessionManager::registrationResendAfter());
         assertSameValue('pending', $pdo->query('SELECT status FROM users')->fetchColumn());
         assertSameValue(0, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
         $mailer = new RegistrationTestMailer();
         $retry = new AuthService($pdo, $mailer, new RateLimiter($pdo), new AdminNotificationService($pdo, new Mailer()));
-        $retry->register($input);
+        $retry->resendVerification(['email' => $input['email']]);
+        assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn());
         assertSameValue(1, count($mailer->messages));
         assertSameValue(1, (int) $pdo->query('SELECT COUNT(*) FROM email_verification_tokens')->fetchColumn());
         $pdo->exec('UPDATE email_verification_tokens SET created_at = CURRENT_TIMESTAMP - INTERVAL 31 SECOND');

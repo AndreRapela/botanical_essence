@@ -30,7 +30,7 @@
           </div>
         }
         @if (authSuccess) { <div class="form-notice success" role="status">✓ {{ authSuccess }}</div> }
-        <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="loginEmail" type="email" autocomplete="email" required [(ngModel)]="loginForm.email" placeholder="you@email.com"></label>
+        <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="loginEmail" type="email" autocomplete="username" required maxlength="180" [(ngModel)]="loginForm.email" placeholder="you@email.com"></label>
         <div class="field">
           <div class="password-label">
             <label for="login-password">{{ copy('Password', 'Mot de passe') }}</label>
@@ -55,8 +55,8 @@
         @if (authSuccess) { <div class="form-notice success" role="status">✓ {{ authSuccess }}</div> }
         <div class="role-picker"><button type="button" [class.active]="registerForm.role === 'customer'" (click)="registerForm.role = 'customer'"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-5 4-7 8-7s7 2 8 7"></path></svg><span><strong>{{ copy('I want to buy', 'Je souhaite acheter') }}</strong><small>{{ copy('Customer account', 'Compte client') }}</small></span></button><button type="button" [class.active]="registerForm.role === 'seller'" (click)="registerForm.role = 'seller'"><svg viewBox="0 0 24 24"><path d="M3 9h18l-2-5H5L3 9Zm2 0v11h14V9"></path></svg><span><strong>{{ copy('I want to sell', 'Je souhaite vendre') }}</strong><small>{{ copy('Seller account', 'Compte vendeur') }}</small></span></button></div>
         <div class="register-field-grid">
-          <label class="field"><span>{{ copy('Full name', 'Nom complet') }}</span><input name="registerName" type="text" autocomplete="name" required [(ngModel)]="registerForm.name" [placeholder]="copy('How should we call you?', 'Comment devons-nous vous appeler ?')"></label>
-          <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="registerEmail" type="email" autocomplete="email" required [(ngModel)]="registerForm.email" placeholder="you@email.com"></label>
+          <label class="field"><span>{{ copy('Full name', 'Nom complet') }}</span><input name="registerName" type="text" autocomplete="name" required minlength="2" maxlength="120" [(ngModel)]="registerForm.name" [placeholder]="copy('How should we call you?', 'Comment devons-nous vous appeler ?')"></label>
+          <label class="field"><span>{{ copy('Email address', 'Adresse e-mail') }}</span><input name="registerEmail" type="email" autocomplete="email" required maxlength="180" [(ngModel)]="registerForm.email" placeholder="you@email.com"></label>
           <div class="field">
             <label for="register-password">{{ copy('Create a password', 'Créez un mot de passe') }}</label>
             <div class="password-field">
@@ -66,8 +66,8 @@
           </div>
           <label class="field"><span>{{ copy('Confirm password', 'Confirmez le mot de passe') }}</span><input name="confirmPassword" [type]="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="8" maxlength="128" [(ngModel)]="registerForm.confirmPassword" placeholder="••••••••"></label>
           @if (registerForm.role === 'seller') {
-            <label class="field"><span>{{ copy('Store name', 'Nom de la boutique') }}</span><input name="storeName" required maxlength="120" [(ngModel)]="registerForm.storeName"></label>
-            <label class="field"><span>{{ copy('City', 'Ville') }}</span><input name="sellerCity" required maxlength="100" [(ngModel)]="registerForm.city"></label>
+            <label class="field"><span>{{ copy('Store name', 'Nom de la boutique') }}</span><input name="storeName" required minlength="2" maxlength="120" [(ngModel)]="registerForm.storeName"></label>
+            <label class="field"><span>{{ copy('City', 'Ville') }}</span><input name="sellerCity" required minlength="2" maxlength="100" [(ngModel)]="registerForm.city"></label>
             <label class="field"><span>{{ copy('Region', 'Région') }}</span><input name="sellerRegion" required minlength="2" maxlength="100" [(ngModel)]="registerForm.region" [placeholder]="copy('Brussels-Capital', 'Bruxelles-Capitale')"></label>
             <label class="field"><span>{{ copy('Country', 'Pays') }}</span><input name="sellerCountry" required minlength="2" maxlength="100" [(ngModel)]="registerForm.country" [placeholder]="copy('Belgium', 'Belgique')"></label>
           }
@@ -131,7 +131,7 @@
           </label>
         } @else {
           @if (emailPrefilled && !editingEmail) {
-            <p class="verification-recipient">{{ copy('Enter the four-digit code sent to', 'Saisissez le code à quatre chiffres envoyé à') }}
+            <p class="verification-recipient">{{ copy('Confirmation email', 'Adresse de confirmation') }}
               <strong>{{ verificationEmail }}</strong>
               <button class="recovery-link" type="button" [disabled]="authLoading" (click)="changeVerificationEmail()">{{ copy('Use another email', 'Utiliser une autre adresse') }}</button>
             </p>

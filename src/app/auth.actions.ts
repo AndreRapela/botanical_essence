@@ -7,6 +7,7 @@ import { finalize } from 'rxjs';
 import type { AuthService } from './core/auth.service';
 import type { CommerceService } from './core/commerce.service';
 import { isValidNewPassword, passwordRequirements } from './core/password-policy';
+import { emailError, registrationError } from './auth-validation';
 import type { StoreService } from './core/store.service';
 import type { AccountProfile, AuthMode, DemoAccount, Page } from './storefront.models';
 
@@ -78,12 +79,15 @@ export function switchAuth(this: AuthActionsContext, mode: AuthMode): void {
   }
 
 export function submitLogin(this: AuthActionsContext): void {
-    this.authError = '';
+    if (this.authLoading) return;
+    this.loginForm.email = this.loginForm.email.trim();
+    this.authError = emailError(this.loginForm.email, this.copy.bind(this));
     this.authSuccess = '';
     if (!this.loginForm.email || !this.loginForm.password) {
       this.authError = this.copy('Enter your email and password.', 'Saisissez votre e-mail et votre mot de passe.');
       return;
     }
+    if (this.authError) return;
     this.authLoading = true;
     this.auth.login({ ...this.loginForm, rememberMe: this.rememberMe }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
       next: ({ user }) => {
@@ -104,7 +108,11 @@ export function submitLogin(this: AuthActionsContext): void {
           void this.router.navigateByUrl('/verify-email');
           return;
         }
-        this.authError = this.apiError(error, this.copy('We could not sign you in. Please try again.', 'Connexion impossible. Veuillez réessayer.'));
+        this.authError = error.status === 429
+          ? this.copy('Too many sign-in attempts. Please try again later.', 'Trop de tentatives de connexion. Réessayez plus tard.')
+          : error.status === 401 || error.status === 422
+            ? this.copy('Check your email and password or select “Forgot password?”.', 'Vérifiez votre e-mail et votre mot de passe ou sélectionnez « Mot de passe oublié ? ».')
+            : this.copy('We could not sign you in. Please try again.', 'Connexion impossible. Veuillez réessayer.');
       }
     });
   }
@@ -159,32 +167,13 @@ export function saveProfile(this: AuthActionsContext): void {
 
 export function submitRegister(this: AuthActionsContext): void {
     if (this.authLoading) return;
-    this.authError = '';
     this.authSuccess = '';
     const form = this.registerForm;
-    if (!form.name || !form.email || !form.password || !form.confirmPassword) {
-      this.authError = this.copy('Complete all required fields.', 'Complétez tous les champs obligatoires.');
-      return;
-    }
-    if (!isValidNewPassword(form.password)) {
-      this.authError = this.copy(passwordRequirements.en, passwordRequirements.fr);
-      return;
-    }
-    if (form.password !== form.confirmPassword) {
-      this.authError = this.copy('The passwords do not match.', 'Les mots de passe ne correspondent pas.');
-      return;
-    }
-    if (!form.acceptTerms) {
-      this.authError = this.copy('Accept the terms to create your account.', 'Acceptez les conditions pour créer votre compte.');
-      return;
-    }
-    if (form.role === 'seller' && (!form.storeName || !form.city || !form.region || !form.country)) {
-      this.authError = this.copy('Complete the store name, city, region and country.', 'Complétez le nom de la boutique, la ville, la région et le pays.');
-      return;
-    }
+    this.authError = registrationError(form, this.copy.bind(this));
+    if (this.authError) return;
     this.authLoading = true;
     const registration = {
-      name: form.name,
+      name: form.name.trim(),
       email: form.email.trim(),
       password: form.password,
       role: form.role,
@@ -192,10 +181,10 @@ export function submitRegister(this: AuthActionsContext): void {
     };
     if (form.role === 'seller') {
       Object.assign(registration, {
-        storeName: form.storeName,
-        city: form.city,
-        region: form.region,
-        country: form.country
+        storeName: form.storeName.trim(),
+        city: form.city.trim(),
+        region: form.region.trim(),
+        country: form.country.trim()
       });
     }
     this.auth.register(registration).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
@@ -218,11 +207,14 @@ export function submitRegister(this: AuthActionsContext): void {
           });
           return;
         }
-        this.authError = error.error?.code === 'verification_email_delivery_failed'
-          ? this.copy(
-              'Your account is saved but still pending because the confirmation email could not be sent. Retry with the same email and password to request another message.',
-              'Votre compte est enregistré mais reste en attente, car l’e-mail de confirmation n’a pas pu être envoyé. Réessayez avec la même adresse e-mail et le même mot de passe.'
-            )
+        if (error.error?.code === 'verification_email_delivery_failed') {
+          this.registerForm.password = this.registerForm.confirmPassword = '';
+          this.showPassword = false;
+          void this.router.navigateByUrl('/verify-email', { replaceUrl: true, info: 'delivery-failed' });
+          return;
+        }
+        this.authError = error.error?.details?.email
+          ? this.copy('Enter a valid email address.', 'Saisissez une adresse e-mail valide.')
           : error.status === 429
             ? this.copy('Too many attempts. Please wait before trying again.', 'Trop de tentatives. Veuillez patienter avant de réessayer.')
             : error.error?.code === 'csrf_invalid'
@@ -238,10 +230,8 @@ export function submitForgotPassword(this: AuthActionsContext): void {
     this.authSuccess = '';
     this.authActionUrl = '';
     this.forgotEmail = this.forgotEmail.trim();
-    if (!this.forgotEmail) {
-      this.authError = this.copy('Enter your email address.', 'Saisissez votre adresse e-mail.');
-      return;
-    }
+    this.authError = emailError(this.forgotEmail, this.copy.bind(this));
+    if (this.authError) return;
     this.authLoading = true;
     this.auth.forgotPassword(this.forgotEmail).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
       next: (response) => {
@@ -306,6 +296,7 @@ export function resendVerification(this: AuthActionsContext): void {
       this.cdr.markForCheck();
     })).subscribe({
       next: () => {
+        this.verificationCode = '';
         this.authSuccess = this.copy(
           'If your signup is still pending, check your inbox and spam folder for a new code.',
           'Si votre inscription est en attente, recherchez le nouveau code dans votre boîte de réception et vos indésirables.'
@@ -331,10 +322,8 @@ export function submitVerifyEmail(this: AuthActionsContext): void {
       this.authError = this.copy('Enter your current password.', 'Saisissez votre mot de passe actuel.');
       return;
     }
-    if (!this.resetToken && !email) {
-      this.authError = this.copy('Enter your email address.', 'Saisissez votre adresse e-mail.');
-      return;
-    }
+    if (!this.resetToken) this.authError = emailError(email, this.copy.bind(this));
+    if (this.authError) return;
     if (!this.resetToken && !/^\d{4}$/.test(this.verificationCode)) {
       this.authError = this.copy('Enter the four-digit confirmation code.', 'Saisissez le code de confirmation à quatre chiffres.');
       return;
@@ -350,7 +339,7 @@ export function submitVerifyEmail(this: AuthActionsContext): void {
         this.verificationCode = '';
         this.verificationEmail = '';
         this.resetToken = '';
-        void this.router.navigateByUrl('/login', { replaceUrl: true, info: 'email-verified' });
+        void this.router.navigateByUrl('/login', { replaceUrl: true, info: { verifiedEmail: 'email' in input ? email : '' } });
       },
       error: (error: HttpErrorResponse) => {
         this.authLoading = false;

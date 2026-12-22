@@ -295,6 +295,55 @@ describe('StorefrontComponent', () => {
     fixture.destroy();
   });
 
+  it('validates login, ignores repeated submits and explains invalid credentials and throttling', () => {
+    const { fixture, http } = bootStorefront('account');
+    const component = fixture.componentInstance;
+    component.loginForm = { email: 'bad@address', password: ' original ' };
+    component.submitLogin();
+    expect(component.authError).toContain('valid email');
+    http.expectNone('/api/auth/login');
+    component.loginForm.email = '  ana@example.test  ';
+    component.submitLogin();
+    component.submitLogin();
+    const request = http.expectOne('/api/auth/login');
+    expect(request.request.body).toEqual({ email: 'ana@example.test', password: ' original ', rememberMe: true });
+    request.flush({}, { status: 401, statusText: 'Unauthorized' });
+    expect(component.authError).toContain('Forgot password');
+    component.submitLogin();
+    http.expectOne('/api/auth/login').flush({}, { status: 429, statusText: 'Too Many Requests' });
+    expect(component.authError).toContain('Too many');
+    expect(component.authLoading).toBe(false);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('validates names and email before submitting trimmed seller details', () => {
+    const { fixture, http } = bootStorefront('account', {}, 'register');
+    const component = fixture.componentInstance;
+    const form = component.registerForm;
+    Object.assign(form, { name: ' A ', email: 'ana@example.test', password: 'Abc1234!', confirmPassword: 'Abc1234!',
+      role: 'seller', storeName: ' My shop ', city: ' City ', region: ' Region ', country: ' Belgium ', acceptTerms: true });
+    component.submitRegister();
+    expect(component.authError).toContain('full name');
+    form.name = ' Ana ';
+    form.email = 'ana..bad@example.test';
+    component.submitRegister();
+    expect(component.authError).toContain('valid email');
+    form.email = ' ana@example.test ';
+    form.city = ' A ';
+    component.submitRegister();
+    expect(component.authError).toContain('city');
+    http.expectNone('/api/auth/register');
+    form.city = ' Brussels ';
+    component.submitRegister();
+    const request = http.expectOne('/api/auth/register');
+    expect(request.request.body).toMatchObject({ role: 'seller', name: 'Ana', email: 'ana@example.test',
+      storeName: 'My shop', city: 'Brussels', region: 'Region', country: 'Belgium' });
+    request.flush({ resendAfter: 30 });
+    http.verify();
+    fixture.destroy();
+  });
+
   it('returns a pending login to confirmation without caching the password', () => {
     const { fixture, http, router } = bootStorefront('account');
     const component = fixture.componentInstance;
@@ -315,14 +364,19 @@ describe('StorefrontComponent', () => {
     const component = fixture.componentInstance;
     const url = '/api/auth/resend-verification';
     component.verificationEmail = 'ana@example.test';
+    component.verificationCode = '0123';
     component.resendVerification();
     component.resendVerification();
     const first = http.expectOne(url);
     expect(first.request.body).toEqual({ email: component.verificationEmail });
     expect(first.request.headers.has('X-CSRF-Token')).toBe(true);
     first.flush({}, { status: 503, statusText: 'Mail unavailable' });
+    expect(component.verificationCode).toBe('0123');
     expect(component.authError).toContain('could not send');
     expect(component.authLoading).toBe(false);
+    component.resendVerification();
+    http.expectOne(url).flush({ resendAfter: 0 });
+    expect(component.verificationCode).toBe('');
     component.resendVerification();
     http.expectOne(url).flush({ code: 'verification_cooldown', details: { retryAfter: 9 } },
       { status: 429, statusText: 'Too soon' });
@@ -353,14 +407,19 @@ describe('StorefrontComponent', () => {
     const request = http.expectOne('/api/auth/verify-email');
     expect(request.request.body).toEqual({ email: 'ana@example.test', code: '0123' });
     request.flush({ message: 'Confirmed' });
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true, info: 'email-verified' });
+    const info = { verifiedEmail: 'ana@example.test' };
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/login', { replaceUrl: true, info });
     expect(component.verificationCode).toBe('');
     http.verify();
     fixture.destroy();
+    TestBed.resetTestingModule();
+    const login = bootStorefront('account', {}, 'login', info);
+    expect(login.fixture.componentInstance.loginForm).toEqual({ email: info.verifiedEmail, password: '' });
+    login.fixture.destroy();
   });
 
   it('requires all four character types at registration and explains email delivery failures', () => {
-    const { fixture, http } = bootStorefront('account');
+    const { fixture, http, router } = bootStorefront('account', {}, 'register');
     const component = fixture.componentInstance;
     component.registerForm = {
       name: 'Ana Silva', email: 'ana@example.com', password: '1234567', confirmPassword: '1234567',
@@ -379,9 +438,17 @@ describe('StorefrontComponent', () => {
     component.registerForm.password = component.registerForm.confirmPassword = 'Été1234!';
     component.submitRegister();
     http.expectOne('/api/auth/register').flush({ code: 'verification_email_delivery_failed' }, { status: 503, statusText: 'Unavailable' });
-    expect(component.authError).toContain('confirmation email could not be sent');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/verify-email', { replaceUrl: true, info: 'delivery-failed' });
+    expect(component.registerForm.password).toBe('');
+    expect(component.registerForm.confirmPassword).toBe('');
+    expect(component.auth.resendAvailableAt()).toBe(0);
+    component.auth.initialize().subscribe(session => expect(session.registrationEmail).toBe('ana@example.com'));
     http.verify();
     fixture.destroy();
+    TestBed.resetTestingModule();
+    const verify = bootStorefront('account', {}, 'verify', 'delivery-failed');
+    expect(verify.fixture.componentInstance.authError).toContain('confirmation email could not be sent');
+    verify.fixture.destroy();
   });
 
   it('clears checkout contact and provider state on sign-out while preserving the prior account’s recovery keys', () => {

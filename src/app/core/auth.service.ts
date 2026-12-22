@@ -129,6 +129,8 @@ export class AuthService implements OnDestroy {
           if (error.status === 409 && error.error?.code === 'account_exists') {
             const details = error.error.details;
             this.rememberRegistration(details?.canVerify === true ? email : null, details?.resendAfter);
+          } else if (error.error?.code === 'verification_email_delivery_failed') {
+            this.rememberRegistration(email);
           }
         }
       })

@@ -397,7 +397,13 @@ export class StorefrontComponent {
           }
         } else if (this.authMode === 'login' && info === 'password-reset') {
           this.authSuccess = this.copy('Password changed. You can sign in now.', 'Mot de passe modifié. Vous pouvez vous connecter.');
-        } else if (this.authMode === 'login' && info === 'email-verified') {
+        } else if (this.authMode === 'verify' && info === 'delivery-failed') {
+          this.authError = this.copy(
+            'Your account is saved, but the confirmation email could not be sent. Select “Resend code” to try again.',
+            'Votre compte est enregistré, mais l’envoi de l’e-mail a échoué. Sélectionnez « Renvoyer le code » pour réessayer.'
+          );
+        } else if (this.authMode === 'login' && info && typeof info === 'object' && 'verifiedEmail' in info && typeof info.verifiedEmail === 'string') {
+          this.loginForm = { email: info.verifiedEmail, password: '' };
           this.authSuccess = this.copy(
             'Email confirmed. Sign in with the password from your first signup or select “Forgot password?”.',
             'E-mail confirmé. Utilisez le mot de passe de votre première inscription ou sélectionnez « Mot de passe oublié ? ».'
